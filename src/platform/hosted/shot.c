@@ -51,6 +51,15 @@ static void keycode(int k) {
     desktop_handle_event(&e);
 }
 
+static void drag(int x1, int y1, int x2, int y2) {
+    input_event_t e; memset(&e, 0, sizeof(e));
+    e.type = EV_MOUSE_MOVE; e.mx = x1; e.my = y1; desktop_handle_event(&e);
+    e.type = EV_MOUSE_BUTTON; e.button = MOUSE_LEFT; e.pressed = 1; e.mx = x1; e.my = y1; desktop_handle_event(&e);
+    e.type = EV_MOUSE_MOVE; e.pressed = 0; e.mx = (x1+x2)/2; e.my = (y1+y2)/2; desktop_handle_event(&e);
+    e.mx = x2; e.my = y2; desktop_handle_event(&e);
+    e.type = EV_MOUSE_BUTTON; e.button = MOUSE_LEFT; e.pressed = 0; e.mx = x2; e.my = y2; desktop_handle_event(&e);
+}
+
 static void write_bmp(const char *path, uint32_t *fb, int w, int h) {
     FILE *f = fopen(path, "wb");
     if (!f) { perror("fopen"); exit(1); }
@@ -127,6 +136,9 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "snap") == 0) {
+        keycode(KEY_F2);                /* Files opens at ~(88,78) */
+        drag(250, 90, 3, 300);         /* drag titlebar to the left edge -> snap left half */
     } else if (strcmp(scene, "shell") == 0) {
         /* Terminal is the focused window on boot; drive the shell */
         const char *cmds[] = { "ls", "cd scripts", "run hello.py" };

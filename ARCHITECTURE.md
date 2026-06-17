@@ -176,13 +176,15 @@ See `README.md` for exact commands.
 
 ## Roadmap (intentional cut lines for a "prototype")
 
-Implemented: boot, framebuffer GUI, kbd+mouse (incl. arrows/Ctrl/F-keys),
-compositor/WM, terminal+donut, a writable in-memory VFS, a text editor, Notes,
-a Python-subset interpreter (pylite) + Python IDE, a calculator, a from-scratch
-TCP/IP stack (e1000 + ARP/IP/UDP/DHCP/DNS/TCP/HTTP) + web browser, a real-time
-clock, file manager, settings, heap. Networking adds two more platform-boundary
-headers — `net.h` (HTTP fetch) and `clock.h` (wall time) — each implemented by
-the host on the hosted target and by the kernel on bare metal, exactly like
-`mem.h`. Deliberately omitted (next steps): preemptive scheduler & userland
-processes, a *persistent* on-disk filesystem (currently RAM-only), **TLS/HTTPS**,
-paging-backed `mmap`, ELF program loading, and a syscall ABI.
+Implemented: boot, framebuffer GUI, kbd+mouse (arrows/Ctrl/F-keys), a
+compositor/WM with move/minimize/maximize/edge-snap + Start menu + 4 themes, a
+shell terminal (donut + VFS commands + Python), 26 apps, the pylite interpreter,
+a from-scratch TCP/IP stack (e1000 + ARP/IP/UDP/DHCP/DNS/TCP/HTTP) + web browser
+with a host-rendered image mode, a real-time clock, PC-speaker sound, an ATA
+disk driver with persistent files + settings, and the heap. The platform
+boundary is a handful of small headers — `mem.h`, `net.h`, `clock.h`,
+`storage.h` (block I/O), `sound.h` — each implemented by the host on the hosted
+target and by the kernel on bare metal. Deliberately omitted (next steps):
+preemptive scheduler & userland processes, a *structured* on-disk filesystem
+(persistence is a flat serialized blob), **native TLS/HTTPS**, paging-backed
+`mmap`, ELF program loading, and a syscall ABI.

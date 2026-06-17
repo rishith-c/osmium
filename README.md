@@ -45,22 +45,29 @@ emulator. (That hosted path is also how the renderer is verified — see
   8254 PIT (1 kHz tick), first-fit heap over the Limine memory map, SSE enabled.
 - **Drivers:** 16550 serial debug log, Limine framebuffer, **PS/2 keyboard**
   (scancode set 1, shift/caps), **PS/2 mouse** (IRQ12, 3-byte packets).
-- **GUI:** 32-bpp software compositor — z-ordered windows, focus, titlebars,
-  drag-to-move, close box, drop shadows, an 8×16 bitmap font, hardware-free
-  mouse cursor, wallpaper, and a taskbar with a clock.
-- **Terminal + donut:** a text grid hosting Andy-Sloane-style rotating-torus
-  ASCII art with a working command line (`help`, `spin`, `stop`, `faster`,
-  `slower`, `clear`, `ver`).
-- **Apps:**
-  - **Files** — browse a **writable** in-memory VFS, preview text files.
-  - **Notes** — a multi-line text editor (cursor, arrows, scrolling) that saves
-    to the filesystem with Ctrl+S.
-  - **Python** — a code editor + output pane running **pylite**, a from-scratch
-    Python-subset interpreter; Ctrl+R runs, Ctrl+S saves.
-  - **Calculator** — a mouse-driven keypad that evaluates through the interpreter.
-  - **Browser** — address bar, back/reload, history, and an HTML-to-text
-    renderer over a real network stack (see below).
-  - **Settings** — wallpaper, donut speed, taskbar clock.
+- **GUI / window manager:** 32-bpp software compositor — z-ordered windows,
+  focus, titlebars with **minimize / maximize / close**, **drag-to-move**,
+  **edge-snapping** (drag to the top = maximize, to a side = half screen), drop
+  shadows, an 8×16 bitmap font, a mouse cursor, wallpaper, **4 switchable
+  themes**, a **Start menu** (2-column app grid) and a taskbar showing open
+  windows + a live clock.
+- **Terminal:** opens with the Andy-Sloane-style spinning ASCII donut, and is a
+  real **shell** over the filesystem — `ls`, `cd`, `pwd`, `cat`, `echo`,
+  `mkdir`, `touch`, `rm`, `clear`, `run <file.py>` and `py <expr>` (both execute
+  through the Python interpreter), plus `donut` / `ver`.
+- **26 apps**, including:
+  - **Files** (writable VFS browser + preview), **Notes** (editor that saves to
+    disk), **Python** (pylite code editor + run), **Calculator**, **Browser**
+    (text + real rendered pages — see below), **Paint**, **Clock**,
+    **System Monitor**, **Task Manager**, **Stopwatch**, **Calendar**,
+    **Piano** (PC-speaker sound), **Settings**.
+  - **13 games:** Minesweeper, 2048, Snake, Tetris, Game of Life, Pong, Reversi,
+    Connect Four, Breakout, Memory, Sudoku, Tic-Tac-Toe (and the donut).
+- **pylite** — a from-scratch Python-subset interpreter (lexer/parser/evaluator)
+  used by the Python app, the shell (`run`/`py`), and the calculator.
+- **Persistence:** an **ATA (IDE) disk driver**; the writable VFS *and* your
+  settings (theme/wallpaper) are serialized to disk and **survive reboot**.
+- **Sound:** a PC-speaker driver (PIT channel 2); the Piano plays through it.
 - **Networking (bare metal):** PCI enumeration → Intel **e1000** NIC driver →
   **ARP / IPv4 / UDP / DHCP / DNS / TCP / HTTP**, all from scratch. The OS gets
   a DHCP lease, resolves names, and fetches pages through QEMU's user-mode NAT.
@@ -247,15 +254,15 @@ both a real kernel and an instantly-runnable demo. Details in
 
 ## Status / roadmap
 
-Implemented: boot, framebuffer GUI, keyboard + mouse, compositor/WM, terminal +
-donut, a writable in-memory filesystem, a text editor, a Python-subset
-interpreter, a calculator, a real TCP/IP stack + web browser, a real-time clock,
-a file manager, settings, and a kernel heap.
-Intentionally **not** implemented (natural next steps for a prototype): a
-preemptive scheduler and userland processes, a **persistent on-disk**
-filesystem (the VFS lives in RAM, so files reset on reboot), **native in-kernel
-TLS** (HTTPS currently relies on a host proxy / libcurl), paging-backed
-allocation, ELF program loading, and a syscall ABI.
+Implemented: boot, framebuffer GUI, keyboard + mouse, a compositor/WM with
+move/minimize/maximize/edge-snapping + Start menu + themes, a shell terminal,
+26 apps, a Python-subset interpreter, a real TCP/IP stack + web browser (text +
+host-rendered image mode), a real-time clock, PC-speaker sound, an ATA disk
+driver with **persistent** files + settings, and a kernel heap.
+Intentionally **not** implemented (natural next steps): a preemptive scheduler
+and userland processes, a structured **on-disk filesystem** (persistence is
+currently a flat serialized blob), **native in-kernel TLS** (HTTPS relies on a
+host proxy / libcurl), paging-backed allocation, ELF loading, and a syscall ABI.
 
 ## License
 

@@ -145,6 +145,7 @@ void desktop_init(int screen_w, int screen_h) {
     settings_load_conf(); /* apply persisted theme / wallpaper / etc. */
 
     comp_init();
+    comp_set_workarea(g_w, g_h - TASKBAR_H);   /* set before any input (snapping) */
     launch_app(0); /* Terminal up front: the donut greets you on boot */
 }
 

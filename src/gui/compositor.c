@@ -11,6 +11,7 @@ static window_t *g_drag;
 static int       g_drag_dx, g_drag_dy;
 static int       g_screen_w = 4096, g_screen_h = 4096;
 static int       g_work_w = 4096, g_work_h = 4096;
+static int       g_ds_x, g_ds_y, g_ds_cw, g_ds_ch;   /* window rect at drag start */
 
 void comp_set_workarea(int w, int h) { g_work_w = w; g_work_h = h; }
 
@@ -88,6 +89,15 @@ static void resize_content(window_t *w, int nw, int nh) {
     w->content_w = nw; w->content_h = nh;
 }
 
+/* snap a dragged window to an edge; the maximize button restores the pre-drag rect */
+static void snap_to(window_t *w, int nx, int ny, int ncw, int nch) {
+    w->restore_x = g_ds_x; w->restore_y = g_ds_y;
+    w->restore_cw = g_ds_cw; w->restore_ch = g_ds_ch;
+    w->x = nx; w->y = ny;
+    resize_content(w, ncw, nch);
+    w->maximized = true;
+}
+
 static void toggle_maximize(window_t *w) {
     if (!w->maximized) {
         w->restore_x = w->x; w->restore_y = w->y;
@@ -160,13 +170,26 @@ bool comp_handle_event(const input_event_t *ev) {
                 g_drag = w;
                 g_drag_dx = ev->mx - w->x;
                 g_drag_dy = ev->my - w->y;
+                g_ds_x = w->x; g_ds_y = w->y;
+                g_ds_cw = w->content_w; g_ds_ch = w->content_h;
                 return true;
             }
             dispatch_local(w, ev);              /* content */
             return true;
         }
         if (ev->button == MOUSE_LEFT && !ev->pressed) {
-            if (g_drag) { g_drag = NULL; return true; }
+            if (g_drag) {
+                window_t *d = g_drag; g_drag = NULL;
+                int ww = g_work_w, wh = g_work_h, half = ww / 2;
+                int ch = wh - TITLEBAR_H - BORDER;
+                if (ev->my <= 4)                       /* top edge -> maximize */
+                    snap_to(d, 0, 0, ww - 2 * BORDER, ch);
+                else if (ev->mx <= 4)                  /* left edge -> left half */
+                    snap_to(d, 0, 0, half - 2 * BORDER, ch);
+                else if (ev->mx >= g_screen_w - 4)     /* right edge -> right half */
+                    snap_to(d, half, 0, (ww - half) - 2 * BORDER, ch);
+                return true;
+            }
         }
         {
             window_t *w = window_at(ev->mx, ev->my);
