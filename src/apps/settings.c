@@ -1,6 +1,7 @@
 #include "settings.h"
 #include "gfx.h"
 #include "mem.h"
+#include "theme.h"
 
 osmium_settings_t g_settings = { 0, 1.0, true };
 
@@ -30,6 +31,13 @@ static bool hit(const input_event_t *e, int x, int y, int w, int h) {
     return e->mx >= x && e->mx < x + w && e->my >= y && e->my < y + h;
 }
 
+#define TH_Y 282
+static void theme_btn_rect(int i, int *x, int *y, int *w, int *h) {
+    *w = 150; *h = 26;
+    *x = SW_X + (i % 2) * 158;
+    *y = TH_Y + (i / 2) * 30;
+}
+
 static void settings_event(window_t *w, const input_event_t *ev) {
     (void)w;
     if (ev->type != EV_MOUSE_BUTTON || ev->button != MOUSE_LEFT || !ev->pressed)
@@ -52,6 +60,10 @@ static void settings_event(window_t *w, const input_event_t *ev) {
     if (hit(ev, SW_X, CK_Y, 70, 28)) {
         g_settings.show_clock = !g_settings.show_clock;
         return;
+    }
+    for (int i = 0; i < THEME_COUNT; i++) {
+        int x, y, bw, bh; theme_btn_rect(i, &x, &y, &bw, &bh);
+        if (hit(ev, x, y, bw, bh)) { g_theme_index = i; return; }
     }
 }
 
@@ -88,10 +100,21 @@ static void settings_draw(window_t *w) {
 
     gfx_text(s, SW_X, CK_Y - 24, "Taskbar clock", ST_LABEL);
     draw_button(s, SW_X, CK_Y, 70, 28, g_settings.show_clock ? "ON" : "OFF");
+
+    gfx_text(s, SW_X, TH_Y - 18, "Theme", ST_LABEL);
+    for (int i = 0; i < THEME_COUNT; i++) {
+        int x, y, bw, bh; theme_btn_rect(i, &x, &y, &bw, &bh);
+        gfx_fill_rect(s, x, y, bw, bh, ST_BTN);
+        gfx_fill_rect(s, x + 5, y + 5, 16, bh - 10, theme_table[i].title_focus); /* swatch */
+        gfx_text(s, x + 28, y + (bh - FONT_H) / 2, theme_table[i].name, ST_LABEL);
+        uint32_t bd = (i == g_theme_index) ? rgb(40, 90, 170) : ST_BTNBD;
+        gfx_rect(s, x, y, bw, bh, bd);
+        if (i == g_theme_index) gfx_rect(s, x + 1, y + 1, bw - 2, bh - 2, bd);
+    }
 }
 
 window_t *settings_window_create(int x, int y) {
-    window_t *w = window_create("Settings", 340, 280, x, y);
+    window_t *w = window_create("Settings", 340, 350, x, y);
     if (!w) return NULL;
     w->on_event = settings_event;
     w->on_draw = settings_draw;

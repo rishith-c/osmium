@@ -1,11 +1,8 @@
 #include "compositor.h"
 #include "gfx.h"
+#include "theme.h"
 
-#define TITLE_FOCUS   rgb(38, 92, 168)
-#define TITLE_BLUR    rgb(86, 86, 96)
-#define WIN_BORDER    rgb(18, 18, 24)
-#define TITLE_TEXT    rgb(240, 240, 245)
-#define CLOSE_BG      rgb(200, 72, 72)
+#define CLOSE_BG      rgb(200, 72, 72)   /* close box stays red across themes */
 
 static window_t *g_stack[MAX_WINDOWS];
 static int       g_count;
@@ -167,13 +164,14 @@ void comp_update(double dt) {
 
 static void draw_frame(surface_t *scr, window_t *w) {
     int ow = window_outer_w(w), oh = window_outer_h(w);
-    uint32_t tcol = w->focused ? TITLE_FOCUS : TITLE_BLUR;
+    const theme_t *th = theme();
+    uint32_t tcol = w->focused ? th->title_focus : th->title_blur;
 
     /* soft drop shadow */
     gfx_fill_rect_blend(scr, w->x + 4, w->y + 4, ow, oh, rgb(0, 0, 0), 70);
 
     gfx_fill_rect(scr, w->x, w->y, ow, TITLEBAR_H, tcol);          /* titlebar */
-    gfx_text(scr, w->x + 8, w->y + (TITLEBAR_H - FONT_H) / 2, w->title, TITLE_TEXT);
+    gfx_text(scr, w->x + 8, w->y + (TITLEBAR_H - FONT_H) / 2, w->title, th->title_text);
 
     int cbx, cby, cb;
     close_box(w, &cbx, &cby, &cb);
@@ -188,7 +186,7 @@ static void draw_frame(surface_t *scr, window_t *w) {
     gfx_fill_rect(scr, mbx, mby, mb, mb, rgb(92, 112, 142));
     gfx_fill_rect(scr, mbx + 3, mby + mb - 5, mb - 6, 2, rgb(255, 255, 255));
 
-    gfx_rect(scr, w->x, w->y, ow, oh, WIN_BORDER);                 /* outline */
+    gfx_rect(scr, w->x, w->y, ow, oh, th->win_border);            /* outline */
 }
 
 void comp_render(surface_t *screen) {

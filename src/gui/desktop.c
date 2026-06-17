@@ -20,15 +20,19 @@
 #include "snake.h"
 #include "tetris.h"
 #include "life.h"
+#include "pong.h"
+#include "taskman.h"
+#include "theme.h"
 
 #define TASKBAR_H   34
-#define TASKBAR_BG  rgb(24, 26, 34)
-#define TASKBAR_TOP rgb(60, 64, 80)
-#define BTN_BG      rgb(44, 48, 62)
-#define BTN_HOVER   rgb(64, 70, 92)
-#define BTN_TEXT    rgb(230, 232, 240)
-#define MENU_BG     rgb(34, 38, 50)
-#define MENU_HOVER  rgb(58, 96, 168)
+/* chrome colors come from the active theme (Settings -> Theme) */
+#define TASKBAR_BG  (theme()->taskbar_bg)
+#define TASKBAR_TOP (theme()->taskbar_top)
+#define BTN_BG      (theme()->btn_bg)
+#define BTN_HOVER   (theme()->btn_hover)
+#define BTN_TEXT    (theme()->btn_text)
+#define MENU_BG     (theme()->menu_bg)
+#define MENU_HOVER  (theme()->menu_hover)
 
 #define START_W 70
 #define TBW     112    /* open-window button width */
@@ -62,6 +66,8 @@ static const app_entry_t g_apps[] = {
     { "Snake",      snake_window_create },
     { "Tetris",     tetris_window_create },
     { "Life",       life_window_create },
+    { "Pong",       pong_window_create },
+    { "Tasks",      taskman_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))

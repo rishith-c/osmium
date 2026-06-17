@@ -20,13 +20,15 @@ INCLUDES := -Isrc/include -Isrc/gui -Isrc/terminal -Isrc/apps -Isrc/drivers \
 
 # Platform-independent core (shared by both targets).
 CORE_SRC := src/gui/gfx.c src/gui/window.c src/gui/compositor.c src/gui/desktop.c \
+            src/gui/theme.c \
             src/terminal/terminal.c src/terminal/donut.c \
             src/apps/vfs.c src/apps/filemanager.c src/apps/settings.c \
             src/apps/editor.c src/apps/pylite.c src/apps/notes.c \
             src/apps/pyapp.c src/apps/calculator.c src/apps/browser.c \
             src/apps/clockapp.c src/apps/sysmon.c src/apps/paint.c \
             src/apps/minesweeper.c src/apps/calendar.c src/apps/game2048.c \
-            src/apps/snake.c src/apps/tetris.c src/apps/life.c src/apps/clipboard.c
+            src/apps/snake.c src/apps/tetris.c src/apps/life.c src/apps/clipboard.c \
+            src/apps/pong.c src/apps/taskman.c
 
 # Kernel-only sources.
 KSRC := src/platform/baremetal/boot.c src/kernel/klib.c src/kernel/kheap.c \

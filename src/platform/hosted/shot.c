@@ -117,6 +117,12 @@ int main(int argc, char **argv) {
         click(41, 643); click(90, 219 + 14 * 26);  /* Life   (index 14) */
         click(41, 643); click(90, 219 + 12 * 26);  /* Snake  (index 12) */
         click(41, 643); click(90, 219 + 13 * 26);  /* Tetris (index 13) */
+    } else if (strcmp(scene, "theme") == 0) {
+        /* 18 apps: menu item i center y = 167 + i*26 (H=660) */
+        click(41, 643); click(90, 167 + 17 * 26);  /* Settings (index 17), opens as window #2 at (88,78) */
+        click(338, 397);                           /* the "Light" theme button (content 174,282) */
+        click(41, 643); click(90, 167 + 15 * 26);  /* Pong  (index 15) */
+        click(41, 643); click(90, 167 + 16 * 26);  /* Tasks (index 16) */
     } else if (strcmp(scene, "clip") == 0) {
         keycode(KEY_F4);            /* Notes (seed: "My notes\n--------\n\n") */
         key(3);                     /* Ctrl+C: copy line 0 "My notes" */
