@@ -23,6 +23,7 @@
 #include "rtc.h"
 #include "clock.h"
 #include "netstack.h"
+#include "ata.h"
 #include "io.h"
 
 __attribute__((used, section(".limine_requests")))
@@ -107,6 +108,18 @@ void kmain(void) {
     sti();
 
     net_baremetal_init(hhdm_request.response->offset);
+
+    if (ata_init()) {
+        static uint8_t wb[512], rb[512];
+        for (int i = 0; i < 512; i++) wb[i] = (uint8_t)(i ^ 0xA5);
+        ata_write(4096, 1, wb);
+        kmemset(rb, 0, 512);
+        ata_read(4096, 1, rb);
+        int ok = 1;
+        for (int i = 0; i < 512; i++) if (rb[i] != wb[i]) { ok = 0; break; }
+        serial_puts(ok ? "ata: sector read/write self-test PASS\n"
+                       : "ata: sector read/write self-test FAIL\n");
+    }
 
     int W = (int)fb->width, H = (int)fb->height;
     surface_t backbuf;

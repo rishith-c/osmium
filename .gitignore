@@ -7,3 +7,4 @@ build/
 # vendored Limine host-tool build artifacts (sources/prebuilt binaries are kept)
 third_party/limine/limine
 third_party/limine/*.o
+osmium-disk.img

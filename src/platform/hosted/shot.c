@@ -123,6 +123,10 @@ int main(int argc, char **argv) {
         click(338, 397);                           /* the "Light" theme button (content 174,282) */
         click(41, 643); click(90, 167 + 15 * 26);  /* Pong  (index 15) */
         click(41, 643); click(90, 167 + 16 * 26);  /* Tasks (index 16) */
+    } else if (strcmp(scene, "tools2") == 0) {
+        /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
+        click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
+        click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
     } else if (strcmp(scene, "clip") == 0) {
         keycode(KEY_F4);            /* Notes (seed: "My notes\n--------\n\n") */
         key(3);                     /* Ctrl+C: copy line 0 "My notes" */

@@ -28,14 +28,14 @@ CORE_SRC := src/gui/gfx.c src/gui/window.c src/gui/compositor.c src/gui/desktop.
             src/apps/clockapp.c src/apps/sysmon.c src/apps/paint.c \
             src/apps/minesweeper.c src/apps/calendar.c src/apps/game2048.c \
             src/apps/snake.c src/apps/tetris.c src/apps/life.c src/apps/clipboard.c \
-            src/apps/pong.c src/apps/taskman.c
+            src/apps/pong.c src/apps/taskman.c src/apps/stopwatch.c src/apps/reversi.c
 
 # Kernel-only sources.
 KSRC := src/platform/baremetal/boot.c src/kernel/klib.c src/kernel/kheap.c \
         src/kernel/gdt.c src/kernel/idt.c src/kernel/pic.c src/kernel/pit.c \
         src/kernel/pci.c src/kernel/vmm.c src/drivers/serial.c \
         src/drivers/keyboard.c src/drivers/mouse.c src/drivers/rtc.c \
-        src/drivers/e1000.c src/net/netstack.c
+        src/drivers/e1000.c src/drivers/ata.c src/net/netstack.c
 KASM := src/kernel/isr_stubs.S
 
 KOBJ := $(addprefix $(BUILD)/, $(CORE_SRC:.c=.o) $(KSRC:.c=.o) $(KASM:.S=.o))
@@ -95,11 +95,16 @@ $(ISO): $(KERNEL) limine.conf $(LIMINE_DIR)/limine
 	  $(BUILD)/iso_root -o $(ISO)
 	$(LIMINE_DIR)/limine bios-install $(ISO)
 
-QEMU_FLAGS := -M q35 -m 512M -cdrom $(ISO) -boot d -serial stdio \
+DISK := osmium-disk.img
+QEMU_FLAGS := -M pc -m 512M -cdrom $(ISO) -boot d -serial stdio \
               -rtc base=localtime \
-              -netdev user,id=n0 -device e1000,netdev=n0
+              -netdev user,id=n0 -device e1000,netdev=n0 \
+              -drive file=$(DISK),format=raw,if=ide,index=0
 
-run: $(ISO)
+$(DISK):
+	qemu-img create -f raw $(DISK) 16M
+
+run: $(ISO) $(DISK)
 	@echo "starting HTTPS proxy (for https:// in the browser)..."
 	@python3 tools/osmium-proxy.py & echo $$! > /tmp/osmium-proxy.pid; sleep 0.3
 	-qemu-system-x86_64 $(QEMU_FLAGS)

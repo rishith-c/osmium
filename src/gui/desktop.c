@@ -22,6 +22,8 @@
 #include "life.h"
 #include "pong.h"
 #include "taskman.h"
+#include "stopwatch.h"
+#include "reversi.h"
 #include "theme.h"
 
 #define TASKBAR_H   34
@@ -68,6 +70,8 @@ static const app_entry_t g_apps[] = {
     { "Life",       life_window_create },
     { "Pong",       pong_window_create },
     { "Tasks",      taskman_window_create },
+    { "Stopwatch",  stopwatch_window_create },
+    { "Reversi",    reversi_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
