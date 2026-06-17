@@ -192,8 +192,14 @@ static void ctx_item_rect(int i, int *x, int *y, int *w, int *h) {
 static void start_rect(int *x, int *y, int *w, int *h) {
     *x = 6; *y = g_h - TASKBAR_H + 4; *w = START_W; *h = TASKBAR_H - 8;
 }
+#define WS_BTN  22
+#define WS_AREA (WORKSPACES * (WS_BTN + 2) + 8)   /* switcher block after Apps */
+static void ws_btn_rect(int j, int *x, int *y, int *w, int *h) {
+    *x = 6 + START_W + 8 + j * (WS_BTN + 2);
+    *y = g_h - TASKBAR_H + 4; *w = WS_BTN; *h = TASKBAR_H - 8;
+}
 static void taskbtn_rect(int k, int *x, int *y, int *w, int *h) {
-    *x = 6 + START_W + 8 + k * (TBW + TBGAP);
+    *x = 6 + START_W + 8 + WS_AREA + k * (TBW + TBGAP);
     *y = g_h - TASKBAR_H + 4; *w = TBW; *h = TASKBAR_H - 8;
 }
 static void clock_rect(int *x, int *y, int *w, int *h) {   /* clickable clock area */
@@ -334,15 +340,22 @@ void desktop_handle_event(const input_event_t *ev) {
             return;
         }
 
-        if (ev->my >= g_h - TASKBAR_H) {       /* open-window buttons */
+        if (ev->my >= g_h - TASKBAR_H) {
+            for (int j = 0; j < WORKSPACES; j++) {     /* workspace switcher */
+                ws_btn_rect(j, &x, &y, &w, &h);
+                if (inrect(ev->mx, ev->my, x, y, w, h)) { comp_set_workspace(j); return; }
+            }
+            int btn = 0;                               /* current-workspace window buttons */
             for (int k = 0; k < comp_count(); k++) {
-                taskbtn_rect(k, &x, &y, &w, &h);
+                window_t *tw = comp_at(k);
+                if (tw->workspace != comp_workspace()) continue;
+                taskbtn_rect(btn, &x, &y, &w, &h);
                 if (inrect(ev->mx, ev->my, x, y, w, h)) {
-                    window_t *tw = comp_at(k);
                     tw->visible = true;        /* restore if minimized */
                     comp_raise(tw);
                     return;
                 }
+                btn++;
             }
             return;
         }
@@ -500,15 +513,28 @@ static void draw_taskbar(surface_t *fb) {
     for (int i = 0; i < 3; i++) gfx_fill_rect(fb, x + 7, y + 6 + i * 5, 12, 2, BTN_TEXT);
     gfx_text(fb, x + 24, y + (h - FONT_H) / 2, "Apps", BTN_TEXT);
 
-    /* one button per open window */
+    /* workspace switcher */
+    for (int j = 0; j < WORKSPACES; j++) {
+        ws_btn_rect(j, &x, &y, &w, &h);
+        bool cur = (j == comp_workspace());
+        gfx_fill_rect(fb, x, y, w, h, cur ? BTN_HOVER : BTN_BG);
+        gfx_rect(fb, x, y, w, h, TASKBAR_TOP);
+        char d[2] = { (char)('1' + j), 0 };
+        gfx_text(fb, x + (w - FONT_W) / 2, y + (h - FONT_H) / 2, d, cur ? rgb(255, 255, 255) : BTN_TEXT);
+    }
+
+    /* one button per open window on the current workspace */
+    int btn = 0;
     for (int k = 0; k < comp_count(); k++) {
         window_t *win = comp_at(k);
-        taskbtn_rect(k, &x, &y, &w, &h);
+        if (win->workspace != comp_workspace()) continue;
+        taskbtn_rect(btn, &x, &y, &w, &h);
         if (x + w > g_w - 170) break;       /* don't run under the clock */
         gfx_fill_rect(fb, x, y, w, h, win->focused ? BTN_HOVER : BTN_BG);
         gfx_rect(fb, x, y, w, h, TASKBAR_TOP);
         gfx_text(fb, x + 8, y + (h - FONT_H) / 2, win->title,
                  win->visible ? BTN_TEXT : rgb(140, 142, 152));
+        btn++;
     }
 
     if (g_settings.show_clock) {

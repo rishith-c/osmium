@@ -150,6 +150,9 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "ws") == 0) {
+        click(119, 643);           /* switch to workspace 2 (empty) */
+        keycode(KEY_F2);           /* open Files there; the ws1 Terminal stays hidden */
     } else if (strcmp(scene, "fileops") == 0) {
         keycode(KEY_F2);            /* Files at ~(88,78) */
         click(199, 114);           /* +D : new folder */

@@ -7,6 +7,7 @@
 
 static window_t *g_stack[MAX_WINDOWS];
 static int       g_count;
+static int       g_ws;        /* current virtual desktop */
 static window_t *g_drag;
 static int       g_drag_dx, g_drag_dy;
 static int       g_screen_w = 4096, g_screen_h = 4096;
@@ -17,16 +18,25 @@ void comp_set_workarea(int w, int h) { g_work_w = w; g_work_h = h; }
 
 void comp_init(void) {
     g_count = 0;
+    g_ws = 0;
     g_drag = NULL;
 }
 
 int comp_count(void) { return g_count; }
 window_t *comp_at(int i) { return (i >= 0 && i < g_count) ? g_stack[i] : NULL; }
-window_t *comp_focused(void) { return g_count ? g_stack[g_count - 1] : NULL; }
+int comp_workspace(void) { return g_ws; }
+
+/* topmost window on the current workspace (for key focus), or NULL */
+window_t *comp_focused(void) {
+    for (int i = g_count - 1; i >= 0; i--)
+        if (g_stack[i]->workspace == g_ws) return g_stack[i];
+    return NULL;
+}
 
 bool comp_add(window_t *w) {
     if (g_count >= MAX_WINDOWS) return false;
     for (int i = 0; i < g_count; i++) g_stack[i]->focused = false;
+    w->workspace = g_ws;
     g_stack[g_count++] = w;
     w->focused = true;
     return true;
@@ -54,7 +64,7 @@ void comp_raise(window_t *w) {
 /* Alt+Tab: bring the bottom-most visible window to the top (round-robins). */
 void comp_cycle_focus(void) {
     for (int i = 0; i < g_count; i++)
-        if (g_stack[i]->visible) { comp_raise(g_stack[i]); return; }
+        if (g_stack[i]->visible && g_stack[i]->workspace == g_ws) { comp_raise(g_stack[i]); return; }
 }
 
 static int close_box(const window_t *w, int *cbx, int *cby, int *cb) {
@@ -74,7 +84,14 @@ static void min_box(const window_t *w, int *mbx, int *mby, int *mb) {
 
 static void focus_top_visible(void) {
     for (int i = g_count - 1; i >= 0; i--)
-        if (g_stack[i]->visible) { comp_raise(g_stack[i]); return; }
+        if (g_stack[i]->visible && g_stack[i]->workspace == g_ws) { comp_raise(g_stack[i]); return; }
+}
+
+void comp_set_workspace(int n) {
+    if (n < 0 || n >= WORKSPACES || n == g_ws) return;
+    g_ws = n;
+    g_drag = NULL;          /* don't carry a drag across desktops */
+    focus_top_visible();    /* focus a window on the newly shown desktop */
 }
 
 /* maximize box: left of the minimize box */
@@ -126,7 +143,7 @@ static bool point_in(int px, int py, int x, int y, int w, int h) {
 static window_t *window_at(int px, int py) {
     for (int i = g_count - 1; i >= 0; i--) {
         window_t *w = g_stack[i];
-        if (!w->visible) continue;
+        if (!w->visible || w->workspace != g_ws) continue;
         if (point_in(px, py, w->x, w->y, window_outer_w(w), window_outer_h(w)))
             return w;
     }
@@ -282,7 +299,7 @@ void comp_render(surface_t *screen) {
     g_screen_h = screen->height;
     for (int i = 0; i < g_count; i++) {
         window_t *w = g_stack[i];
-        if (!w->visible) continue;
+        if (!w->visible || w->workspace != g_ws) continue;
         if (w->on_draw) w->on_draw(w);
         draw_frame(screen, w);
         gfx_blit(screen, &w->content, w->x + BORDER, w->y + TITLEBAR_H);

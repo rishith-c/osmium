@@ -16,6 +16,7 @@ typedef struct window {
     bool     visible;
     bool     focused;
     bool     maximized;
+    int      workspace;        /* virtual desktop this window lives on */
     int      restore_x, restore_y, restore_cw, restore_ch;
 
     /* App callbacks (any may be NULL). */

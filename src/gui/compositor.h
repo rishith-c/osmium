@@ -4,6 +4,7 @@
 #include "window.h"
 
 #define MAX_WINDOWS 16
+#define WORKSPACES  3        /* virtual desktops */
 
 void      comp_init(void);
 void      comp_set_workarea(int w, int h);   /* screen minus taskbar (for maximize) */
@@ -11,6 +12,8 @@ bool      comp_add(window_t *w);      /* false if full */
 void      comp_remove(window_t *w);   /* removes; does not destroy */
 void      comp_raise(window_t *w);    /* bring to top + focus */
 void      comp_cycle_focus(void);     /* Alt+Tab: round-robin window focus */
+void      comp_set_workspace(int n);  /* switch the visible virtual desktop */
+int       comp_workspace(void);
 window_t *comp_focused(void);
 int       comp_count(void);
 window_t *comp_at(int index);         /* bottom (0) .. top */
