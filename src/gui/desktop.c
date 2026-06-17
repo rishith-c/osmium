@@ -67,6 +67,7 @@ static int    g_ctx_x, g_ctx_y;
 static bool   g_alt_held;     /* for Alt+Tab window switching */
 static bool   g_clock_popup;  /* taskbar clock/calendar popup */
 static bool   g_notif_open;   /* notification center panel */
+static bool   g_locked;       /* lock screen (manual) */
 
 /* transient notifications (toasts) + a small history for the notification center */
 #define MAX_TOASTS 4
@@ -181,7 +182,7 @@ static void icon_rect(int i, int *x, int *y, int *w, int *h) {
 /* right-click desktop context menu (NULL app => start screensaver) */
 static const struct { const char *label; const char *app; } g_ctx_items[] = {
     { "Terminal", "Terminal" }, { "Files", "Files" }, { "Browser", "Browser" },
-    { "Settings", "Settings" }, { "Start screensaver", 0 },
+    { "Settings", "Settings" }, { "Start screensaver", 0 }, { "Lock screen", 0 },
 };
 #define CTX_COUNT ((int)ARRAY_LEN(g_ctx_items))
 #define CTX_W 156
@@ -218,6 +219,9 @@ static void clock_rect(int *x, int *y, int *w, int *h) {   /* clickable clock ar
 }
 static void bell_rect(int *x, int *y, int *w, int *h) {    /* notification-center button */
     *x = g_w - 196; *y = g_h - TASKBAR_H + 4; *w = 22; *h = TASKBAR_H - 8;
+}
+static void unlock_rect(int *x, int *y, int *w, int *h) {  /* lock-screen Unlock button */
+    *w = 120; *h = 30; *x = (g_w - *w) / 2; *y = g_h / 2 + 44;
 }
 static int  notif_rows(void) { return g_notif_n ? g_notif_n : 1; }
 static void notif_panel(int *x, int *y, int *w, int *h) {
@@ -274,6 +278,7 @@ void desktop_init(int screen_w, int screen_h) {
     g_clock_popup = false;
     g_notif_open = false;
     g_notif_n = 0;
+    g_locked = false;
 
     g_settings.bg_index = 0;
     g_settings.donut_speed = 1.0;
@@ -290,12 +295,19 @@ void desktop_init(int screen_w, int screen_h) {
 }
 
 void desktop_handle_event(const input_event_t *ev) {
-    bool was_saver = g_idle > SAVER_IDLE;
-    g_idle = 0;                          /* any input wakes the screensaver */
     if (ev->type == EV_MOUSE_MOVE || ev->type == EV_MOUSE_BUTTON) {
         g_cursor_x = ev->mx;
         g_cursor_y = ev->my;
     }
+    if (g_locked) {                      /* locked: only the Unlock button responds */
+        if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed) {
+            int x, y, w, h; unlock_rect(&x, &y, &w, &h);
+            if (inrect(ev->mx, ev->my, x, y, w, h)) g_locked = false;
+        }
+        return;
+    }
+    bool was_saver = g_idle > SAVER_IDLE;
+    g_idle = 0;                          /* any input wakes the screensaver */
     if (was_saver) return;               /* the waking event only dismisses the saver */
 
     /* Alt+Tab cycles window focus */
@@ -356,6 +368,7 @@ void desktop_handle_event(const input_event_t *ev) {
                 ctx_item_rect(i, &x, &y, &w, &h);
                 if (inrect(ev->mx, ev->my, x, y, w, h)) {
                     if (g_ctx_items[i].app) launch_by_label(g_ctx_items[i].app);
+                    else if (kstrcmp(g_ctx_items[i].label, "Lock screen") == 0) g_locked = true;
                     else g_idle = SAVER_IDLE + 1.0;   /* start the screensaver */
                     g_ctx_open = false; return;
                 }
@@ -709,7 +722,33 @@ static void draw_screensaver(surface_t *fb) {
              rgb(90, 92, 110));
 }
 
+static void draw_lock(surface_t *fb) {
+    gfx_clear(fb, rgb(12, 14, 22));
+    int lx = g_w / 2, ly = g_h / 2 - 96;
+    uint32_t g = rgb(200, 202, 212);
+    gfx_fill_rect(fb, lx - 10, ly, 3, 14, g);          /* shackle left  */
+    gfx_fill_rect(fb, lx + 7, ly, 3, 14, g);           /* shackle right */
+    gfx_fill_rect(fb, lx - 10, ly, 20, 3, g);          /* shackle top   */
+    gfx_fill_rect(fb, lx - 16, ly + 14, 32, 24, g);    /* body          */
+    gfx_fill_rect(fb, lx - 2, ly + 22, 4, 9, rgb(40, 42, 52)); /* keyhole */
+
+    const char *title = "Osmium OS  -  locked";
+    gfx_text(fb, (g_w - (int)kstrlen(title) * FONT_W) / 2, g_h / 2 - 34, title, rgb(210, 214, 226));
+    clock_time_t n;
+    if (clock_now(&n)) {
+        char t[6] = { (char)('0' + n.hour / 10), (char)('0' + n.hour % 10), ':',
+                      (char)('0' + n.min / 10), (char)('0' + n.min % 10), 0 };
+        gfx_text(fb, (g_w - 5 * FONT_W) / 2, g_h / 2 - 12, t, rgb(235, 238, 245));
+    }
+    int x, y, w, h; unlock_rect(&x, &y, &w, &h);
+    bool hover = inrect(g_cursor_x, g_cursor_y, x, y, w, h);
+    gfx_fill_rect(fb, x, y, w, h, hover ? rgb(70, 110, 180) : rgb(46, 52, 70));
+    gfx_rect(fb, x, y, w, h, rgb(120, 130, 160));
+    gfx_text(fb, x + (w - 6 * FONT_W) / 2, y + (h - FONT_H) / 2, "Unlock", rgb(235, 238, 245));
+}
+
 void desktop_render(surface_t *fb) {
+    if (g_locked) { draw_lock(fb); draw_cursor(fb); return; }
     if (g_idle > SAVER_IDLE) { draw_screensaver(fb); return; }
     draw_wallpaper(fb);
     draw_icons(fb);

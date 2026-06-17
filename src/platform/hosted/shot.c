@@ -157,6 +157,9 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "lock") == 0) {
+        rclick(750, 300);          /* context menu */
+        click(828, 424);           /* "Lock screen" item (index 5) -> lock */
     } else if (strcmp(scene, "notif") == 0) {
         keycode(KEY_F2);           /* Files */
         click(199, 114);           /* +D -> "New folder" notification */
