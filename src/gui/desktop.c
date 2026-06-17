@@ -52,10 +52,12 @@
 #define TBGAP   5
 #define MENU_W  168
 #define ITEM_H  26
+#define SAVER_IDLE 15.0   /* seconds of inactivity before the screensaver kicks in */
 
 static int    g_w, g_h;
 static int    g_cursor_x, g_cursor_y;
 static double g_uptime;
+static double g_idle;     /* seconds since last input (drives the screensaver) */
 static bool   g_menu_open;
 static char   g_filter[32];   /* Start-menu search text */
 static int    g_filterlen;
@@ -206,6 +208,7 @@ void desktop_init(int screen_w, int screen_h) {
     g_cursor_x = screen_w / 2;
     g_cursor_y = screen_h / 2;
     g_uptime = 0;
+    g_idle = 0;
     g_menu_open = false;
 
     g_settings.bg_index = 0;
@@ -223,10 +226,13 @@ void desktop_init(int screen_w, int screen_h) {
 }
 
 void desktop_handle_event(const input_event_t *ev) {
+    bool was_saver = g_idle > SAVER_IDLE;
+    g_idle = 0;                          /* any input wakes the screensaver */
     if (ev->type == EV_MOUSE_MOVE || ev->type == EV_MOUSE_BUTTON) {
         g_cursor_x = ev->mx;
         g_cursor_y = ev->my;
     }
+    if (was_saver) return;               /* the waking event only dismisses the saver */
 
     if (ev->type == EV_KEY_DOWN && ev->key >= KEY_F1 && ev->key <= KEY_F7) {
         int idx = ev->key - KEY_F1;
@@ -294,6 +300,7 @@ void desktop_handle_event(const input_event_t *ev) {
 
 void desktop_update(double dt) {
     g_uptime += dt;
+    g_idle += dt;
     comp_update(dt);
     int w = 0;   /* expire toasts */
     for (int i = 0; i < g_ntoast; i++)
@@ -438,7 +445,47 @@ static void draw_cursor(surface_t *fb) {
     }
 }
 
+/* ---- starfield screensaver ---- */
+#define NSTARS 150
+static struct { double x, y, z; } g_stars[NSTARS];
+static bool g_stars_init;
+static unsigned g_rng = 2463534242u;
+static unsigned xs_rand(void) {
+    g_rng ^= g_rng << 13; g_rng ^= g_rng >> 17; g_rng ^= g_rng << 5; return g_rng;
+}
+static void star_spawn(int i) {
+    g_stars[i].x = ((int)(xs_rand() % 2000) - 1000) / 1000.0;   /* -1 .. 1 */
+    g_stars[i].y = ((int)(xs_rand() % 2000) - 1000) / 1000.0;
+    g_stars[i].z = 1.1;
+}
+static void draw_screensaver(surface_t *fb) {
+    if (!g_stars_init) {
+        for (int i = 0; i < NSTARS; i++) { star_spawn(i); g_stars[i].z = (xs_rand() % 1000) / 1000.0 + 0.1; }
+        g_stars_init = true;
+    }
+    gfx_clear(fb, rgb(0, 0, 0));
+    int cx = g_w / 2, cy = g_h / 2;
+    for (int i = 0; i < NSTARS; i++) {
+        g_stars[i].z -= 0.012;
+        if (g_stars[i].z <= 0.02) star_spawn(i);
+        double k = 220.0 / g_stars[i].z;
+        int sx = cx + (int)(g_stars[i].x * k);
+        int sy = cy + (int)(g_stars[i].y * k);
+        if (sx < 0 || sx >= g_w || sy < 0 || sy >= g_h) continue;
+        int b = (int)((1.1 - g_stars[i].z) / 1.1 * 255.0);
+        if (b < 50) b = 50; if (b > 255) b = 255;
+        uint32_t c = rgb(b, b, b);
+        gfx_put(fb, sx, sy, c);
+        if (g_stars[i].z < 0.45) {            /* closer stars are bigger */
+            gfx_put(fb, sx + 1, sy, c); gfx_put(fb, sx, sy + 1, c); gfx_put(fb, sx + 1, sy + 1, c);
+        }
+    }
+    gfx_text(fb, 12, g_h - 22, "Osmium OS  -  move the mouse or press a key to wake",
+             rgb(90, 92, 110));
+}
+
 void desktop_render(surface_t *fb) {
+    if (g_idle > SAVER_IDLE) { draw_screensaver(fb); return; }
     draw_wallpaper(fb);
     draw_icons(fb);
     comp_set_workarea(g_w, g_h - TASKBAR_H);   /* maximize stops above the taskbar */

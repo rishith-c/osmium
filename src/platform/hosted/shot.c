@@ -200,6 +200,8 @@ int main(int argc, char **argv) {
     input_event_t mv; memset(&mv, 0, sizeof(mv));
     mv.type = EV_MOUSE_MOVE; mv.mx = 880; mv.my = 300; desktop_handle_event(&mv);
 
+    if (strcmp(scene, "saver") == 0) desktop_update(20.0);  /* fast-forward past the idle threshold */
+
     for (int i = 0; i < 110; i++) {  /* ~1.8s: enough for the donut + toasts still up */
         desktop_update(1.0 / 60.0);
         desktop_render(&screen);
