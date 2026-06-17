@@ -223,6 +223,9 @@ static void bell_rect(int *x, int *y, int *w, int *h) {    /* notification-cente
 static void unlock_rect(int *x, int *y, int *w, int *h) {  /* lock-screen Unlock button */
     *w = 120; *h = 30; *x = (g_w - *w) / 2; *y = g_h / 2 + 44;
 }
+static void showdesk_rect(int *x, int *y, int *w, int *h) {  /* minimize-all button */
+    *x = g_w - 222; *y = g_h - TASKBAR_H + 4; *w = 22; *h = TASKBAR_H - 8;
+}
 static int  notif_rows(void) { return g_notif_n ? g_notif_n : 1; }
 static void notif_panel(int *x, int *y, int *w, int *h) {
     *w = 244; *h = 24 + notif_rows() * 18 + 26;
@@ -353,6 +356,8 @@ void desktop_handle_event(const input_event_t *ev) {
         if (g_settings.show_clock && inrect(ev->mx, ev->my, x, y, w, h)) {
             g_clock_popup = !g_clock_popup; g_menu_open = false; g_ctx_open = false; g_notif_open = false; return;
         }
+        showdesk_rect(&x, &y, &w, &h);          /* click -> minimize all / restore */
+        if (inrect(ev->mx, ev->my, x, y, w, h)) { comp_toggle_show_desktop(); return; }
         bell_rect(&x, &y, &w, &h);              /* click the bell -> notification center */
         if (inrect(ev->mx, ev->my, x, y, w, h)) {
             g_notif_open = !g_notif_open; g_menu_open = false; g_ctx_open = false; g_clock_popup = false; return;
@@ -612,6 +617,16 @@ static void draw_taskbar(surface_t *fb) {
         char buf[24]; fmt_clock(buf);
         gfx_text(fb, g_w - (int)kstrlen(buf) * FONT_W - 10, ty + (TASKBAR_H - FONT_H) / 2,
                  buf, BTN_TEXT);
+    }
+
+    /* show-desktop (minimize all) button: a little monitor glyph */
+    {
+        int sx, sy, sw, sh; showdesk_rect(&sx, &sy, &sw, &sh);
+        gfx_fill_rect(fb, sx, sy, sw, sh, comp_show_desktop_active() ? MENU_HOVER : BTN_BG);
+        gfx_rect(fb, sx, sy, sw, sh, TASKBAR_TOP);
+        int mx = sx + sw / 2, my = sy + sh / 2 - 2;
+        gfx_rect(fb, mx - 6, my - 4, 12, 9, rgb(220, 224, 235));   /* screen */
+        gfx_fill_rect(fb, mx - 2, my + 5, 4, 2, rgb(220, 224, 235)); /* stand */
     }
 
     /* notification bell */

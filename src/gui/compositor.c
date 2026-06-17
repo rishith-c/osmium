@@ -12,6 +12,9 @@ static window_t *g_drag;
 static int       g_drag_dx, g_drag_dy;
 static window_t *g_resize;                            /* window being corner-resized */
 static int       g_rs_mx, g_rs_my, g_rs_cw, g_rs_ch;  /* cursor + content size at resize start */
+static window_t *g_sd_saved[MAX_WINDOWS];             /* windows hidden by "show desktop" */
+static int       g_sd_n;
+static bool      g_sd_active;
 static int       g_screen_w = 4096, g_screen_h = 4096;
 static int       g_work_w = 4096, g_work_h = 4096;
 static int       g_ds_x, g_ds_y, g_ds_cw, g_ds_ch;   /* window rect at drag start */
@@ -42,6 +45,7 @@ bool comp_add(window_t *w) {
     w->workspace = g_ws;
     g_stack[g_count++] = w;
     w->focused = true;
+    g_sd_active = false; g_sd_n = 0;   /* window set changed: forget show-desktop state */
     return true;
 }
 
@@ -53,6 +57,7 @@ void comp_remove(window_t *w) {
     g_count--;
     if (g_drag == w) g_drag = NULL;
     if (g_resize == w) g_resize = NULL;
+    g_sd_active = false; g_sd_n = 0;   /* window set changed: forget show-desktop state */
     if (g_count) g_stack[g_count - 1]->focused = true;
 }
 
@@ -102,6 +107,25 @@ void comp_send_to_workspace(window_t *w, int n) {
     if (!w || n < 0 || n >= WORKSPACES) return;
     w->workspace = n;
 }
+
+/* minimize every visible window on the current desktop; toggle restores them */
+void comp_toggle_show_desktop(void) {
+    if (!g_sd_active) {
+        g_sd_n = 0;
+        for (int i = 0; i < g_count; i++)
+            if (g_stack[i]->workspace == g_ws && g_stack[i]->visible) {
+                g_stack[i]->visible = false;
+                g_sd_saved[g_sd_n++] = g_stack[i];
+            }
+        g_sd_active = true;
+    } else {
+        for (int i = 0; i < g_sd_n; i++) g_sd_saved[i]->visible = true;
+        g_sd_n = 0;
+        g_sd_active = false;
+        focus_top_visible();
+    }
+}
+bool comp_show_desktop_active(void) { return g_sd_active; }
 
 /* maximize box: left of the minimize box */
 static void max_box(const window_t *w, int *mxx, int *mxy, int *mxs) {

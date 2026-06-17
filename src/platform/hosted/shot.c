@@ -157,6 +157,9 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "showdesk") == 0) {
+        keycode(KEY_F2);           /* Terminal + Files open */
+        click(813, 643);           /* Show desktop -> minimize all */
     } else if (strcmp(scene, "resize") == 0) {
         keycode(KEY_F2);            /* Files at ~(88,78), 460x320 */
         drag(543, 416, 820, 560);  /* drag the bottom-right grip -> enlarge */
