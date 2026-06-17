@@ -7,4 +7,7 @@ struct vnode;
  * loaded with that file. Implemented by the desktop. */
 void open_file(struct vnode *f);
 
+/* Post a transient on-screen notification (toast). */
+void notify(const char *msg);
+
 #endif /* OSMIUM_LAUNCHER_H */

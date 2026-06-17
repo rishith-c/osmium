@@ -4,6 +4,7 @@
 #include "theme.h"
 #include "vfs.h"
 #include "storage.h"
+#include "launcher.h"
 
 osmium_settings_t g_settings = { 0, 1.0, true };
 
@@ -70,7 +71,7 @@ static void settings_save_conf(void) {
     buf[o] = 0;
     vnode_t *etc = vfs_mkdir(vfs_root(), "etc");
     vnode_t *f = vfs_create(etc, "osmium.conf");
-    if (f) { vfs_set_content(f, buf); storage_save_vfs(); }
+    if (f) { vfs_set_content(f, buf); storage_save_vfs(); notify("Settings saved"); }
 }
 
 void settings_load_conf(void) {

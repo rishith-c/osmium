@@ -3,6 +3,7 @@
 #include "pylite.h"
 #include "vfs.h"
 #include "storage.h"
+#include "launcher.h"
 #include "gfx.h"
 #include "mem.h"
 
@@ -70,6 +71,7 @@ static void py_event(window_t *w, const input_event_t *ev) {
         kfree(text);
         storage_save_vfs();          /* persist to disk */
         set_status(st, "saved to disk");
+        notify("Python file saved");
         return;
     }
     editor_key(&st->ed, ev);

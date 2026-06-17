@@ -136,6 +136,9 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "mandel") == 0) {
+        /* 27 apps: Mandelbrot index 25 -> col1,row12 center (258,583) */
+        click(41, 643); click(258, 583);
     } else if (strcmp(scene, "open") == 0) {
         keycode(KEY_F2);            /* Files at ~(88,78); root shows home/etc/about.txt */
         click(139, 171);           /* select about.txt */
@@ -188,7 +191,7 @@ int main(int argc, char **argv) {
     input_event_t mv; memset(&mv, 0, sizeof(mv));
     mv.type = EV_MOUSE_MOVE; mv.mx = 880; mv.my = 300; desktop_handle_event(&mv);
 
-    for (int i = 0; i < 200; i++) {  /* let the donut spin a while */
+    for (int i = 0; i < 110; i++) {  /* ~1.8s: enough for the donut + toasts still up */
         desktop_update(1.0 / 60.0);
         desktop_render(&screen);
     }

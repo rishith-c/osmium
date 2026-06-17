@@ -29,7 +29,7 @@ CORE_SRC := src/gui/gfx.c src/gui/window.c src/gui/compositor.c src/gui/desktop.
             src/apps/minesweeper.c src/apps/calendar.c src/apps/game2048.c \
             src/apps/snake.c src/apps/tetris.c src/apps/life.c src/apps/clipboard.c \
             src/apps/pong.c src/apps/taskman.c src/apps/stopwatch.c src/apps/reversi.c \
-            src/apps/connect4.c src/apps/persist.c src/apps/piano.c src/apps/breakout.c src/apps/memory.c src/apps/sudoku.c src/apps/tictactoe.c
+            src/apps/connect4.c src/apps/persist.c src/apps/piano.c src/apps/breakout.c src/apps/memory.c src/apps/sudoku.c src/apps/tictactoe.c src/apps/mandelbrot.c
 
 # Kernel-only sources.
 KSRC := src/platform/baremetal/boot.c src/kernel/klib.c src/kernel/kheap.c \

@@ -2,6 +2,7 @@
 #include "editor.h"
 #include "vfs.h"
 #include "storage.h"
+#include "launcher.h"
 #include "gfx.h"
 #include "mem.h"
 
@@ -26,6 +27,7 @@ static void notes_event(window_t *w, const input_event_t *ev) {
         kfree(text);
         storage_save_vfs();          /* persist to disk */
         set_status(st, "saved to disk");
+        notify("Notes saved to disk");
         return;
     }
     if (ev->type == EV_KEY_DOWN) { editor_key(&st->ed, ev); set_status(st, ""); }

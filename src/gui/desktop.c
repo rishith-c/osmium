@@ -30,6 +30,7 @@
 #include "memory.h"
 #include "sudoku.h"
 #include "tictactoe.h"
+#include "mandelbrot.h"
 #include "theme.h"
 #include "vfs.h"
 #include "storage.h"
@@ -55,6 +56,22 @@ static int    g_w, g_h;
 static int    g_cursor_x, g_cursor_y;
 static double g_uptime;
 static bool   g_menu_open;
+
+/* transient notifications (toasts) */
+#define MAX_TOASTS 4
+typedef struct { char msg[64]; double expire; } toast_t;
+static toast_t g_toasts[MAX_TOASTS];
+static int     g_ntoast;
+
+void notify(const char *msg) {
+    if (g_ntoast >= MAX_TOASTS) {
+        for (int i = 0; i < MAX_TOASTS - 1; i++) g_toasts[i] = g_toasts[i + 1];
+        g_ntoast = MAX_TOASTS - 1;
+    }
+    toast_t *t = &g_toasts[g_ntoast++];
+    int i = 0; for (; msg[i] && i < 63; i++) t->msg[i] = msg[i]; t->msg[i] = 0;
+    t->expire = g_uptime + 3.0;
+}
 
 typedef struct {
     const char *label;
@@ -87,6 +104,7 @@ static const app_entry_t g_apps[] = {
     { "Memory",     memory_window_create },
     { "Sudoku",     sudoku_window_create },
     { "TicTacToe",  tictactoe_window_create },
+    { "Mandelbrot", mandelbrot_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
@@ -162,6 +180,7 @@ void desktop_init(int screen_w, int screen_h) {
     comp_init();
     comp_set_workarea(g_w, g_h - TASKBAR_H);   /* set before any input (snapping) */
     launch_app(0); /* Terminal up front: the donut greets you on boot */
+    notify("Welcome to Osmium OS " OS_VERSION);
 }
 
 void desktop_handle_event(const input_event_t *ev) {
@@ -210,6 +229,21 @@ void desktop_handle_event(const input_event_t *ev) {
 void desktop_update(double dt) {
     g_uptime += dt;
     comp_update(dt);
+    int w = 0;   /* expire toasts */
+    for (int i = 0; i < g_ntoast; i++)
+        if (g_toasts[i].expire > g_uptime) g_toasts[w++] = g_toasts[i];
+    g_ntoast = w;
+}
+
+static void draw_toasts(surface_t *fb) {
+    for (int i = 0; i < g_ntoast; i++) {
+        int tw = 230, th = 30, x = g_w - tw - 12, y = 10 + i * (th + 6);
+        double left = g_toasts[i].expire - g_uptime;
+        uint8_t a = left < 0.5 ? (uint8_t)(left / 0.5 * 235) : 235;
+        gfx_fill_rect_blend(fb, x, y, tw, th, rgb(28, 32, 44), a);
+        gfx_fill_rect(fb, x, y, 4, th, theme()->title_focus);   /* accent stripe */
+        gfx_text(fb, x + 14, y + (th - FONT_H) / 2, g_toasts[i].msg, rgb(235, 238, 245));
+    }
 }
 
 static void draw_wallpaper(surface_t *fb) {
@@ -313,5 +347,6 @@ void desktop_render(surface_t *fb) {
     comp_render(fb);
     draw_taskbar(fb);
     draw_menu(fb);
+    draw_toasts(fb);
     draw_cursor(fb);
 }
