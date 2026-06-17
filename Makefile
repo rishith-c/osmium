@@ -29,14 +29,14 @@ CORE_SRC := src/gui/gfx.c src/gui/window.c src/gui/compositor.c src/gui/desktop.
             src/apps/minesweeper.c src/apps/calendar.c src/apps/game2048.c \
             src/apps/snake.c src/apps/tetris.c src/apps/life.c src/apps/clipboard.c \
             src/apps/pong.c src/apps/taskman.c src/apps/stopwatch.c src/apps/reversi.c \
-            src/apps/connect4.c src/apps/persist.c
+            src/apps/connect4.c src/apps/persist.c src/apps/piano.c src/apps/breakout.c
 
 # Kernel-only sources.
 KSRC := src/platform/baremetal/boot.c src/kernel/klib.c src/kernel/kheap.c \
         src/kernel/gdt.c src/kernel/idt.c src/kernel/pic.c src/kernel/pit.c \
         src/kernel/pci.c src/kernel/vmm.c src/drivers/serial.c \
         src/drivers/keyboard.c src/drivers/mouse.c src/drivers/rtc.c \
-        src/drivers/e1000.c src/drivers/ata.c src/drivers/storage_ata.c \
+        src/drivers/e1000.c src/drivers/ata.c src/drivers/storage_ata.c src/drivers/pcspeaker.c \
         src/net/netstack.c
 KASM := src/kernel/isr_stubs.S
 
@@ -98,8 +98,8 @@ $(ISO): $(KERNEL) limine.conf $(LIMINE_DIR)/limine
 	$(LIMINE_DIR)/limine bios-install $(ISO)
 
 DISK := osmium-disk.img
-QEMU_FLAGS := -M pc -m 512M -cdrom $(ISO) -boot d -serial stdio \
-              -rtc base=localtime \
+QEMU_FLAGS := -machine pc,pcspk-audiodev=snd -m 512M -cdrom $(ISO) -boot d -serial stdio \
+              -rtc base=localtime -audiodev coreaudio,id=snd \
               -netdev user,id=n0 -device e1000,netdev=n0 \
               -drive file=$(DISK),format=raw,if=ide,index=0
 
@@ -117,7 +117,7 @@ run: $(ISO) $(DISK)
 # ---------------- hosted ----------------
 hosted: $(HOSTED)
 
-$(HOSTED): $(CORE_SRC) src/platform/hosted/main.c src/platform/hosted/net_hosted.c src/platform/hosted/storage_hosted.c
+$(HOSTED): $(CORE_SRC) src/platform/hosted/main.c src/platform/hosted/net_hosted.c src/platform/hosted/storage_hosted.c src/platform/hosted/sound_hosted.c
 	@mkdir -p $(BUILD)
 	$(CC) $(HCFLAGS) `pkg-config --cflags sdl2` $^ `pkg-config --libs sdl2` -lcurl -o $@
 
@@ -127,7 +127,7 @@ run-hosted: hosted
 shot: $(SHOT)
 	./$(SHOT) $(BUILD)/osmium.bmp
 
-$(SHOT): $(CORE_SRC) src/platform/hosted/shot.c src/platform/hosted/net_hosted.c src/platform/hosted/storage_hosted.c
+$(SHOT): $(CORE_SRC) src/platform/hosted/shot.c src/platform/hosted/net_hosted.c src/platform/hosted/storage_hosted.c src/platform/hosted/sound_hosted.c
 	@mkdir -p $(BUILD)
 	$(CC) $(HCFLAGS) $^ -lcurl -o $@
 

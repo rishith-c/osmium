@@ -25,6 +25,8 @@
 #include "stopwatch.h"
 #include "reversi.h"
 #include "connect4.h"
+#include "piano.h"
+#include "breakout.h"
 #include "theme.h"
 #include "vfs.h"
 #include "storage.h"
@@ -76,6 +78,8 @@ static const app_entry_t g_apps[] = {
     { "Stopwatch",  stopwatch_window_create },
     { "Reversi",    reversi_window_create },
     { "Connect4",   connect4_window_create },
+    { "Piano",      piano_window_create },
+    { "Breakout",   breakout_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))

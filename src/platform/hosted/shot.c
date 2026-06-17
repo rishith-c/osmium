@@ -127,6 +127,10 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "snd") == 0) {
+        /* 23 apps: menu item i center y = 37 + i*26 (H=660) */
+        click(41, 643); click(90, 37 + 21 * 26);  /* Breakout (index 21) */
+        click(41, 643); click(90, 37 + 20 * 26);  /* Piano    (index 20) */
     } else if (strcmp(scene, "c4") == 0) {
         /* 21 apps: menu item i center y = 89 + i*26 (H=660); Connect4 is index 19 */
         click(41, 643); click(90, 89 + 19 * 26);
