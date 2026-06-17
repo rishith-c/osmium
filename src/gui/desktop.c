@@ -57,6 +57,8 @@ static int    g_w, g_h;
 static int    g_cursor_x, g_cursor_y;
 static double g_uptime;
 static bool   g_menu_open;
+static char   g_filter[32];   /* Start-menu search text */
+static int    g_filterlen;
 
 /* transient notifications (toasts) */
 #define MAX_TOASTS 4
@@ -165,17 +167,37 @@ static void taskbtn_rect(int k, int *x, int *y, int *w, int *h) {
     *x = 6 + START_W + 8 + k * (TBW + TBGAP);
     *y = g_h - TASKBAR_H + 4; *w = TBW; *h = TASKBAR_H - 8;
 }
-/* two-column grid so the app list scales */
-static int menu_rows(void) { return (APP_COUNT + 1) / 2; }
-static int menu_height(void) { return menu_rows() * ITEM_H + 8; }
-static void menu_item_rect(int i, int *x, int *y, int *w, int *h) {
-    int col = i % 2, row = i / 2;
-    *w = MENU_W; *h = ITEM_H;
-    *x = 6 + col * MENU_W;
-    *y = (g_h - TASKBAR_H) - menu_height() + 4 + row * ITEM_H;
-}
 static bool inrect(int px, int py, int x, int y, int w, int h) {
     return px >= x && py >= y && px < x + w && py < y + h;
+}
+
+/* ---- Start-menu search: filter the app list by typed text ---- */
+#define SEARCH_H 24
+static char lc(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c; }
+static bool label_matches(const char *label) {        /* case-insensitive substring */
+    if (g_filterlen == 0) return true;
+    for (int i = 0; label[i]; i++) {
+        int j = 0;
+        while (g_filter[j] && lc(label[i + j]) == lc(g_filter[j])) j++;
+        if (!g_filter[j]) return true;                 /* whole filter matched */
+        if (!label[i + j]) break;                      /* ran off the label */
+    }
+    return false;
+}
+static int filtered_apps(int *out) {
+    int n = 0;
+    for (int i = 0; i < APP_COUNT; i++)
+        if (label_matches(g_apps[i].label)) out[n++] = i;
+    return n;
+}
+/* two-column grid, sized to the filtered count, with a search header on top */
+static int menu_rows_n(int n) { return n > 0 ? (n + 1) / 2 : 1; }
+static int menu_height_n(int n) { return SEARCH_H + menu_rows_n(n) * ITEM_H + 8; }
+static void menu_slot_rect(int slot, int n, int *x, int *y, int *w, int *h) {
+    int col = slot % 2, row = slot / 2;
+    *w = MENU_W; *h = ITEM_H;
+    *x = 6 + col * MENU_W;
+    *y = (g_h - TASKBAR_H) - menu_height_n(n) + 4 + SEARCH_H + row * ITEM_H;
 }
 
 void desktop_init(int screen_w, int screen_h) {
@@ -212,15 +234,35 @@ void desktop_handle_event(const input_event_t *ev) {
         return;
     }
 
+    /* while the Start menu is open, keys drive the search box */
+    if (g_menu_open && ev->type == EV_KEY_DOWN) {
+        if (ev->key == KEY_ESC) { g_menu_open = false; return; }
+        if (ev->key == KEY_ENTER) {
+            int f[APP_COUNT]; int n = filtered_apps(f);
+            if (n > 0) launch_app(f[0]);
+            g_menu_open = false; return;
+        }
+        if (ev->key == KEY_BACKSPACE) { if (g_filterlen) g_filter[--g_filterlen] = 0; return; }
+        if (ev->ch >= 32 && ev->ch < 127 && g_filterlen < 31) {
+            g_filter[g_filterlen++] = ev->ch; g_filter[g_filterlen] = 0;
+        }
+        return;
+    }
+
     if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed) {
         int x, y, w, h;
         start_rect(&x, &y, &w, &h);
-        if (inrect(ev->mx, ev->my, x, y, w, h)) { g_menu_open = !g_menu_open; return; }
+        if (inrect(ev->mx, ev->my, x, y, w, h)) {
+            g_menu_open = !g_menu_open;
+            if (g_menu_open) { g_filterlen = 0; g_filter[0] = 0; }   /* fresh search */
+            return;
+        }
 
         if (g_menu_open) {
-            for (int i = 0; i < APP_COUNT; i++) {
-                menu_item_rect(i, &x, &y, &w, &h);
-                if (inrect(ev->mx, ev->my, x, y, w, h)) { launch_app(i); g_menu_open = false; return; }
+            int f[APP_COUNT]; int n = filtered_apps(f);
+            for (int s = 0; s < n; s++) {
+                menu_slot_rect(s, n, &x, &y, &w, &h);
+                if (inrect(ev->mx, ev->my, x, y, w, h)) { launch_app(f[s]); g_menu_open = false; return; }
             }
             g_menu_open = false;   /* click-away closes the menu */
             return;
@@ -356,13 +398,27 @@ static void draw_taskbar(surface_t *fb) {
 
 static void draw_menu(surface_t *fb) {
     if (!g_menu_open) return;
-    int mh = menu_height();
+    int f[APP_COUNT]; int n = filtered_apps(f);
+    int mh = menu_height_n(n);
     int my = (g_h - TASKBAR_H) - mh;
     gfx_fill_rect(fb, 6, my, MENU_W * 2, mh, MENU_BG);
     gfx_rect(fb, 6, my, MENU_W * 2, mh, TASKBAR_TOP);
-    for (int i = 0; i < APP_COUNT; i++) {
-        int x, y, w, h;
-        menu_item_rect(i, &x, &y, &w, &h);
+
+    /* search header */
+    gfx_fill_rect(fb, 10, my + 3, MENU_W * 2 - 8, SEARCH_H - 4, rgb(20, 22, 30));
+    char sb[44]; int o = 0; const char *pfx = "Search: ";
+    for (int i = 0; pfx[i]; i++) sb[o++] = pfx[i];
+    for (int i = 0; i < g_filterlen && o < 41; i++) sb[o++] = g_filter[i];
+    sb[o++] = '_'; sb[o] = 0;
+    gfx_text(fb, 16, my + 3 + (SEARCH_H - 4 - FONT_H) / 2, sb, rgb(220, 224, 235));
+
+    if (n == 0) {
+        gfx_text(fb, 16, my + SEARCH_H + 8, "(no matches)", rgb(150, 154, 164));
+        return;
+    }
+    for (int s = 0; s < n; s++) {
+        int x, y, w, h, i = f[s];
+        menu_slot_rect(s, n, &x, &y, &w, &h);
         bool hover = inrect(g_cursor_x, g_cursor_y, x, y, w, h);
         bool open = find_window(g_apps[i].label) != NULL;
         if (hover) gfx_fill_rect(fb, x, y, w, h, MENU_HOVER);

@@ -136,6 +136,9 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "search") == 0) {
+        click(41, 643);            /* open the Apps menu (fresh search) */
+        key('p'); key('a');        /* type "pa" -> filters to Paint */
     } else if (strcmp(scene, "icons") == 0) {
         click(542, 62);            /* minimize the boot Terminal to reveal the icons */
         click(135, 263);           /* click the Calculator desktop icon -> opens it */
