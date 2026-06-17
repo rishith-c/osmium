@@ -150,6 +150,10 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "dnd") == 0) {
+        keycode(KEY_F2);            /* Files at ~(88,78); rows: home, etc, about.txt */
+        drag(139, 171, 139, 135);  /* drag about.txt (row2) onto home (row0) -> move */
+        click(139, 135);           /* open home -> about.txt now lives inside it */
     } else if (strcmp(scene, "calendar") == 0) {
         click(940, 643);           /* click the taskbar clock -> calendar popup */
     } else if (strcmp(scene, "alttab") == 0) {

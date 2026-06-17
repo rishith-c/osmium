@@ -1,6 +1,7 @@
 #include "filemanager.h"
 #include "vfs.h"
 #include "launcher.h"
+#include "storage.h"
 #include "gfx.h"
 #include "mem.h"
 
@@ -19,6 +20,9 @@ typedef struct {
     vnode_t *cur;
     vnode_t *preview;
     int      sel;
+    vnode_t *drag_src;   /* file armed for drag-to-move (NULL = none) */
+    bool     dragging;   /* moved since press */
+    int      over_row;   /* row under cursor while dragging, -1 = none */
 } fm_state_t;
 
 /* number of visible rows: optional ".." then children */
@@ -51,25 +55,57 @@ static void build_path(vnode_t *n, char *out, int cap) {
     out[o] = 0;
 }
 
+/* which list row is at content-y my, or -1 */
+static int row_at(fm_state_t *st, int mx, int my) {
+    if (mx >= LIST_W || my < HEADER_H) return -1;
+    int row = (my - HEADER_H) / ROW_H;
+    return (row >= 0 && row < row_count(st)) ? row : -1;
+}
+
 static void fm_event(window_t *w, const input_event_t *ev) {
-    if (ev->type != EV_MOUSE_BUTTON || ev->button != MOUSE_LEFT || !ev->pressed)
-        return;
     fm_state_t *st = (fm_state_t *)w->user;
-    if (ev->mx >= LIST_W || ev->my < HEADER_H) return;
 
-    int row = (ev->my - HEADER_H) / ROW_H;
-    if (row < 0 || row >= row_count(st)) return;
-    st->sel = row;
+    if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed) {
+        st->drag_src = NULL; st->dragging = false; st->over_row = -1;
+        int row = row_at(st, ev->mx, ev->my);
+        if (row < 0) return;
+        st->sel = row;
+        bool is_up; vnode_t *n = row_node(st, row, &is_up);
+        if (is_up) {
+            if (st->cur->parent) { st->cur = st->cur->parent; st->sel = 0; st->preview = NULL; }
+        } else if (n && n->is_dir) {
+            st->cur = n; st->sel = 0; st->preview = NULL;
+        } else if (n) {
+            st->drag_src = n;   /* a file: arm drag; click/open decided on release */
+        }
+        return;
+    }
 
-    bool is_up;
-    vnode_t *n = row_node(st, row, &is_up);
-    if (is_up) {
-        if (st->cur->parent) { st->cur = st->cur->parent; st->sel = 0; st->preview = NULL; }
-    } else if (n && n->is_dir) {
-        st->cur = n; st->sel = 0; st->preview = NULL;
-    } else if (n) {
-        if (st->preview == n) open_file(n);   /* click an already-selected file -> open it */
-        else st->preview = n;                 /* first click: select + preview */
+    if (ev->type == EV_MOUSE_MOVE && st->drag_src) {
+        st->dragging = true;
+        st->over_row = row_at(st, ev->mx, ev->my);
+        return;
+    }
+
+    if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && !ev->pressed) {
+        if (st->drag_src && st->dragging) {           /* drop: move onto a folder / ".." */
+            vnode_t *target = NULL;
+            if (st->over_row >= 0) {
+                bool is_up; vnode_t *n = row_node(st, st->over_row, &is_up);
+                if (is_up) target = st->cur->parent;
+                else if (n && n->is_dir) target = n;
+            }
+            if (target && vfs_move(st->drag_src, target)) {
+                storage_save_vfs();
+                notify("Moved file");
+                st->preview = NULL; st->sel = 0;
+            }
+        } else if (st->drag_src) {                    /* no movement: it was a click */
+            if (st->preview == st->drag_src) open_file(st->drag_src);
+            else st->preview = st->drag_src;
+        }
+        st->drag_src = NULL; st->dragging = false; st->over_row = -1;
+        return;
     }
 }
 
@@ -118,6 +154,16 @@ static void fm_draw(window_t *w) {
         if (sizebuf[0])
             gfx_text(s, LIST_W - 8 - (int)kstrlen(sizebuf) * FONT_W,
                      y + (ROW_H - FONT_H) / 2, sizebuf, rgb(120, 124, 134));
+    }
+
+    /* drop-target highlight while dragging a file onto a folder */
+    if (st->dragging && st->over_row >= 0) {
+        bool is_up; vnode_t *t = row_node(st, st->over_row, &is_up);
+        if (is_up || (t && t->is_dir)) {
+            int y = HEADER_H + st->over_row * ROW_H;
+            gfx_rect(s, 0, y, LIST_W, ROW_H, rgb(40, 120, 220));
+            gfx_rect(s, 1, y + 1, LIST_W - 2, ROW_H - 2, rgb(40, 120, 220));
+        }
     }
 
     /* preview pane */

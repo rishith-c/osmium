@@ -62,6 +62,24 @@ void vfs_remove(vnode_t *node) {
     kfree(node);
 }
 
+bool vfs_move(vnode_t *node, vnode_t *newdir) {
+    if (!node || !node->parent || !newdir || !newdir->is_dir) return false;
+    if (node == newdir || node->parent == newdir) return false;
+    if (newdir->child_count >= VFS_MAX_CHILDREN) return false;
+    for (vnode_t *a = newdir; a; a = a->parent) if (a == node) return false;   /* no cycles */
+    for (int i = 0; i < newdir->child_count; i++)
+        if (kstrcmp(newdir->children[i]->name, node->name) == 0) return false; /* name clash */
+    vnode_t *p = node->parent;
+    int i = 0;
+    while (i < p->child_count && p->children[i] != node) i++;
+    if (i == p->child_count) return false;
+    for (int j = i; j < p->child_count - 1; j++) p->children[j] = p->children[j + 1];
+    p->child_count--;
+    node->parent = newdir;
+    newdir->children[newdir->child_count++] = node;
+    return true;
+}
+
 static void mkfile(vnode_t *dir, const char *name, const char *content) {
     vnode_t *f = vfs_create(dir, name);
     vfs_set_content(f, content);
