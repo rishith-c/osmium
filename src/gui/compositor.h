@@ -13,6 +13,7 @@ void      comp_remove(window_t *w);   /* removes; does not destroy */
 void      comp_raise(window_t *w);    /* bring to top + focus */
 void      comp_cycle_focus(void);     /* Alt+Tab: round-robin window focus */
 void      comp_set_workspace(int n);  /* switch the visible virtual desktop */
+void      comp_send_to_workspace(window_t *w, int n);  /* move a window to desktop n */
 int       comp_workspace(void);
 window_t *comp_focused(void);
 int       comp_count(void);

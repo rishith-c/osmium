@@ -94,6 +94,11 @@ void comp_set_workspace(int n) {
     focus_top_visible();    /* focus a window on the newly shown desktop */
 }
 
+void comp_send_to_workspace(window_t *w, int n) {
+    if (!w || n < 0 || n >= WORKSPACES) return;
+    w->workspace = n;
+}
+
 /* maximize box: left of the minimize box */
 static void max_box(const window_t *w, int *mxx, int *mxy, int *mxs) {
     int mbx, mby, mb; min_box(w, &mbx, &mby, &mb);

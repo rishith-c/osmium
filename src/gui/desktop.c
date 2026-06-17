@@ -277,6 +277,11 @@ void desktop_handle_event(const input_event_t *ev) {
     if (ev->type == EV_KEY_DOWN && ev->key == KEY_ALT) { g_alt_held = true; return; }
     if (ev->type == EV_KEY_UP   && ev->key == KEY_ALT) { g_alt_held = false; return; }
     if (ev->type == EV_KEY_DOWN && ev->key == KEY_TAB && g_alt_held) { comp_cycle_focus(); return; }
+    if (ev->type == EV_KEY_DOWN && g_alt_held && ev->ch >= '1' && ev->ch < '1' + WORKSPACES) {
+        window_t *f = comp_focused();              /* Alt+N: send focused window to desktop N */
+        if (f) { comp_send_to_workspace(f, ev->ch - '1'); comp_set_workspace(ev->ch - '1'); notify("Sent to desktop"); }
+        return;
+    }
 
     if (ev->type == EV_KEY_DOWN && ev->key >= KEY_F1 && ev->key <= KEY_F7) {
         int idx = ev->key - KEY_F1;

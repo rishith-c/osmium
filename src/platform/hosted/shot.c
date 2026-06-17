@@ -65,6 +65,13 @@ static void alt_tab(void) {
     e.type = EV_KEY_UP;   e.key = KEY_ALT; desktop_handle_event(&e);
 }
 
+static void alt_key(char c) {     /* Alt + a printable key */
+    input_event_t e; memset(&e, 0, sizeof(e));
+    e.type = EV_KEY_DOWN; e.key = KEY_ALT; desktop_handle_event(&e);
+    e.type = EV_KEY_DOWN; e.key = (unsigned char)c; e.ch = c; desktop_handle_event(&e);
+    e.type = EV_KEY_UP;   e.key = KEY_ALT; desktop_handle_event(&e);
+}
+
 static void drag(int x1, int y1, int x2, int y2) {
     input_event_t e; memset(&e, 0, sizeof(e));
     e.type = EV_MOUSE_MOVE; e.mx = x1; e.my = y1; desktop_handle_event(&e);
@@ -153,6 +160,8 @@ int main(int argc, char **argv) {
     } else if (strcmp(scene, "ws") == 0) {
         click(119, 643);           /* switch to workspace 2 (empty) */
         keycode(KEY_F2);           /* open Files there; the ws1 Terminal stays hidden */
+    } else if (strcmp(scene, "sendws") == 0) {
+        alt_key('2');              /* send the boot Terminal to desktop 2 and follow it */
     } else if (strcmp(scene, "fileops") == 0) {
         keycode(KEY_F2);            /* Files at ~(88,78) */
         click(199, 114);           /* +D : new folder */
