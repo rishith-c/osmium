@@ -127,6 +127,12 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "web") == 0) {
+        keycode(KEY_F3);                 /* Browser opens as window #2 at (88,78) */
+        for (int i = 0; i < 26; i++) keycode(KEY_BACKSPACE);   /* clear the seeded URL */
+        const char *u = "youtube.com";
+        for (const char *c = u; *c; c++) key(*c);
+        click(157, 115);                 /* the [Txt]->[Img] toggle: renders youtube.com */
     } else if (strcmp(scene, "clip") == 0) {
         keycode(KEY_F4);            /* Notes (seed: "My notes\n--------\n\n") */
         key(3);                     /* Ctrl+C: copy line 0 "My notes" */

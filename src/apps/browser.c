@@ -6,7 +6,9 @@
 #define BAR_H    26
 #define STATUS_H 18
 #define PAGE_CAP 220000
-#define RAW_CAP  500000
+#define RAW_CAP  2700000      /* big enough for a rendered page image */
+#define IMG_W    660          /* remote-render viewport width  */
+#define IMG_H    1100         /* remote-render viewport height */
 
 #define URL_MAX  240
 
@@ -28,6 +30,10 @@ typedef struct {
     char  hist[16][URL_MAX + 1];
     int   hist_n;     /* number of entries */
     int   hist_pos;   /* current index */
+    /* image (remote-render) mode */
+    bool      image_mode;
+    uint32_t *img;
+    int       img_w, img_h, img_scroll;
 } browser_state_t;
 
 /* ---- tiny helpers ---- */
@@ -95,7 +101,59 @@ static void html_to_text(const char *src, char *dst, int cap, char *title, int t
     dst[o]=0;
 }
 
+static void b_uitoa(int v, char *b) {
+    int n = 0; char t[12];
+    if (v <= 0) t[n++] = '0';
+    while (v > 0) { t[n++] = (char)('0' + v % 10); v /= 10; }
+    int j = 0; for (int i = n - 1; i >= 0; i--) b[j++] = t[i]; b[j] = 0;
+}
+
+/* Image mode: ask the host proxy to render st->url with a real browser and
+ * return raw RGB ("OSIMG w h\n" + pixels), which we blit. */
+static void load_image(browser_state_t *st) {
+    if (!net_available()) { set_status(st, "no network backend"); return; }
+    set_status(st, "rendering page (real browser on host)...");
+
+    char rurl[URL_MAX + 96];
+    int o = 0;
+    const char *pre = "http://10.0.2.2:8080/render/";
+    for (int i = 0; pre[i]; i++) rurl[o++] = pre[i];
+    char num[12];
+    b_uitoa(IMG_W, num); for (int i = 0; num[i]; i++) rurl[o++] = num[i]; rurl[o++] = '/';
+    b_uitoa(IMG_H, num); for (int i = 0; num[i]; i++) rurl[o++] = num[i]; rurl[o++] = '/';
+    rurl[o++] = '0'; rurl[o++] = '/';                       /* scroll-y = 0 */
+    for (int i = 0; st->url[i] && o < (int)sizeof(rurl) - 1; i++) rurl[o++] = st->url[i];
+    rurl[o] = 0;
+
+    char *raw = (char *)kmalloc(RAW_CAP);
+    int blen = 0; char err[96]; err[0] = 0;
+    int code = net_fetch(rurl, raw, RAW_CAP, &blen, err, sizeof(err));
+    if (code < 0 || blen < 16 || !(raw[0]=='O'&&raw[1]=='S'&&raw[2]=='I'&&raw[3]=='M'&&raw[4]=='G')) {
+        kfree(raw);
+        set_status(st, err[0] ? err : "render failed (is the host proxy running?)");
+        return;
+    }
+    int p = 6, w = 0, h = 0;
+    while (raw[p] >= '0' && raw[p] <= '9') w = w * 10 + (raw[p++] - '0');
+    p++;
+    while (raw[p] >= '0' && raw[p] <= '9') h = h * 10 + (raw[p++] - '0');
+    while (raw[p] && raw[p] != '\n') p++;
+    if (raw[p] == '\n') p++;
+    long npix = (long)w * h;
+    if (w <= 0 || h <= 0 || p + npix * 3 > blen) { kfree(raw); set_status(st, "render size error"); return; }
+    kfree(st->img);
+    st->img = (uint32_t *)kmalloc((size_t)npix * 4);
+    for (long i = 0; i < npix; i++) {
+        uint8_t r = (uint8_t)raw[p + i*3], g = (uint8_t)raw[p + i*3 + 1], b = (uint8_t)raw[p + i*3 + 2];
+        st->img[i] = rgb(r, g, b);
+    }
+    st->img_w = w; st->img_h = h; st->img_scroll = 0;
+    kfree(raw);
+    set_status(st, "rendered - Up/Down scroll, [Img] toggles back to text");
+}
+
 static void load(browser_state_t *st, const char *url) {
+    if (st->image_mode) { load_image(st); return; }
     if (!net_available()) { set_status(st, "no network backend"); return; }
 
     set_status(st, "loading...");
@@ -153,17 +211,30 @@ static void browser_event(window_t *w, const input_event_t *ev) {
     if (ev->type == EV_MOUSE_BUTTON && ev->button==MOUSE_LEFT && ev->pressed) {
         if (ev->my < BAR_H) {
             if (ev->mx < 28) { go_back(st); return; }
-            if (ev->mx < 56) { if (st->url[0]) navigate(st, st->url); return; }  /* reload */
+            if (ev->mx < 52) { if (st->url[0]) navigate(st, st->url); return; }  /* reload */
+            if (ev->mx < 86) { st->image_mode = !st->image_mode;                  /* Txt/Img toggle */
+                               if (st->url[0]) load(st, st->url); return; }
         }
         return;
     }
     if (ev->type != EV_KEY_DOWN) return;
+    int step = st->image_mode ? 60 : 1;
     switch (ev->key) {
     case KEY_ENTER: if (st->url_len) navigate(st, st->url); break;
+    case KEY_TAB:   /* toggle Txt/Img view mode and reload */
+        st->image_mode = !st->image_mode;
+        if (st->url[0]) load(st, st->url);
+        break;
     case KEY_BACKSPACE: if (st->url_len>0) st->url[--st->url_len]=0; break;
-    case KEY_UP: if (st->scroll>0) st->scroll--; break;
-    case KEY_DOWN: st->scroll++; break;
-    case KEY_HOME: st->scroll=0; break;
+    case KEY_UP:
+        if (st->image_mode) { st->img_scroll -= step; if (st->img_scroll < 0) st->img_scroll = 0; }
+        else if (st->scroll > 0) st->scroll--;
+        break;
+    case KEY_DOWN:
+        if (st->image_mode) st->img_scroll += step;
+        else st->scroll++;
+        break;
+    case KEY_HOME: st->scroll=0; st->img_scroll=0; break;
     default:
         if (ev->ch>=32 && ev->ch<127 && st->url_len<URL_MAX) {
             st->url[st->url_len++]=ev->ch; st->url[st->url_len]=0;
@@ -215,9 +286,13 @@ static void browser_draw(window_t *w) {
     /* toolbar */
     gfx_fill_rect(s, 0, 0, s->width, BAR_H, COL_BAR);
     gfx_fill_rect(s, 4, 3, 20, BAR_H-6, COL_BTN);  gfx_text(s, 10, (BAR_H-FONT_H)/2, "<", COL_TEXT);
-    gfx_fill_rect(s, 30, 3, 22, BAR_H-6, COL_BTN); gfx_text(s, 37, (BAR_H-FONT_H)/2, "R", COL_TEXT);
+    gfx_fill_rect(s, 28, 3, 20, BAR_H-6, COL_BTN); gfx_text(s, 34, (BAR_H-FONT_H)/2, "R", COL_TEXT);
+    /* Txt/Img mode toggle (shows current mode) */
+    gfx_fill_rect(s, 52, 3, 32, BAR_H-6, st->image_mode ? rgb(70,150,90) : COL_BTN);
+    gfx_text(s, 56, (BAR_H-FONT_H)/2, st->image_mode ? "Img" : "Txt",
+             st->image_mode ? rgb(255,255,255) : COL_TEXT);
     /* address field */
-    int fx=58, fw=s->width-fx-6;
+    int fx=88, fw=s->width-fx-6;
     gfx_fill_rect(s, fx, 3, fw, BAR_H-6, COL_FIELD);
     gfx_rect(s, fx, 3, fw, BAR_H-6, rgb(150,156,168));
     int maxc=(fw-8)/FONT_W;
@@ -231,29 +306,50 @@ static void browser_draw(window_t *w) {
 
     int py = BAR_H + STATUS_H;
     gfx_hline(s, 0, py, s->width, rgb(210,212,220));
-    draw_page(st, s, 6, py+4, s->width-10, s->height-py-6);
+    py += 1;
+    if (st->image_mode) {
+        gfx_fill_rect(s, 0, py, s->width, s->height - py, rgb(20, 20, 24));
+        if (st->img) {
+            int viewH = s->height - py;
+            int x0 = (s->width - st->img_w) / 2; if (x0 < 0) x0 = 0;
+            int maxscroll = st->img_h - viewH; if (maxscroll < 0) maxscroll = 0;
+            if (st->img_scroll > maxscroll) st->img_scroll = maxscroll;
+            for (int row = 0; row < viewH; row++) {
+                int sy = row + st->img_scroll;
+                if (sy < 0 || sy >= st->img_h) continue;
+                const uint32_t *src = st->img + (size_t)sy * st->img_w;
+                int cols = st->img_w; if (x0 + cols > s->width) cols = s->width - x0;
+                uint32_t *dst = s->pixels + (size_t)(py + row) * s->pitch + x0;
+                for (int c = 0; c < cols; c++) dst[c] = src[c];
+            }
+        }
+    } else {
+        draw_page(st, s, 6, py + 3, s->width - 10, s->height - py - 4);
+    }
 }
 
 static void browser_close(window_t *w) {
     browser_state_t *st=(browser_state_t*)w->user;
-    kfree(st->page); kfree(st);
+    kfree(st->img); kfree(st->page); kfree(st);
 }
 
 static const char *HOME =
     "Osmium Browser\n"
     "\n"
-    "Type a URL and press Enter. A bare name defaults to https://. Use < to go "
-    "back, R to reload, and Up/Down to scroll.\n"
+    "Type a URL and press Enter. A bare name defaults to https://. Use < to go\n"
+    "back, R to reload, Up/Down to scroll.\n"
     "\n"
-    "HTTPS works via a host-side TLS proxy (the kernel has no TLS of its own), "
-    "so real sites load:\n"
-    "  https://www.google.com\n"
-    "  https://en.wikipedia.org\n"
-    "  http://example.com\n"
-    "  http://info.cern.ch\n";
+    "Two view modes (toolbar [Txt]/[Img] button):\n"
+    "  Txt - fast reader view (HTML fetched via the host TLS proxy, shown as text)\n"
+    "  Img - a REAL rendered picture of the page. A headless Chromium on the host\n"
+    "        renders it and streams the image here, so JS-heavy sites like\n"
+    "        youtube.com actually show up. (The kernel can't run Chromium itself;\n"
+    "        it displays what the host renders - a cloud/remote-browser model.)\n"
+    "\n"
+    "Try: youtube.com, https://en.wikipedia.org, https://www.google.com\n";
 
 window_t *browser_window_create(int x, int y) {
-    window_t *w = window_create("Browser", 640, 460, x, y);
+    window_t *w = window_create("Browser", 700, 560, x, y);
     if (!w) return NULL;
     browser_state_t *st = (browser_state_t *)kmalloc(sizeof(browser_state_t));
     kmemset(st, 0, sizeof(*st));

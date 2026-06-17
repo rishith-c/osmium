@@ -104,9 +104,11 @@ QEMU_FLAGS := -M pc -m 512M -cdrom $(ISO) -boot d -serial stdio \
 $(DISK):
 	qemu-img create -f raw $(DISK) 16M
 
+PROXY_PY := $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
+
 run: $(ISO) $(DISK)
-	@echo "starting HTTPS proxy (for https:// in the browser)..."
-	@python3 tools/osmium-proxy.py & echo $$! > /tmp/osmium-proxy.pid; sleep 0.3
+	@echo "starting browser proxy ($(PROXY_PY): https text + Chromium image render)..."
+	@$(PROXY_PY) tools/osmium-proxy.py & echo $$! > /tmp/osmium-proxy.pid; sleep 0.3
 	-qemu-system-x86_64 $(QEMU_FLAGS)
 	@kill `cat /tmp/osmium-proxy.pid` 2>/dev/null; rm -f /tmp/osmium-proxy.pid; echo "proxy stopped"
 

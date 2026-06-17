@@ -339,10 +339,10 @@ static int http_request(const char *chost, int port, const char *target,
     tcp_send(0x18, (const uint8_t *)req, n);   /* PSH+ACK */
     g_snd += n;
 
-    /* receive response */
-    static char raw[500000];
+    /* receive response (large: holds a rendered page image) */
+    static char raw[2800000];
     int total = 0;
-    deadline = pit_ticks_ms() + 6000;
+    deadline = pit_ticks_ms() + 25000;   /* tolerate slow server-side render */
     int done = 0;
     while (!done && pit_ticks_ms() < deadline) {
         if (!tcp_recv(&pl, &pn, &fl, &seq, &ackn, deadline)) break;
@@ -352,10 +352,12 @@ static int http_request(const char *chost, int port, const char *target,
             kmemcpy(raw + total, pl, copy);
             total += copy;
             g_rcv += pn;
-            tcp_send(0x10, NULL, 0);              /* ACK the data */
+            /* ACK every segment: paces the sender so it never out-runs our small
+             * RX ring (a burst would overflow it). Slower but reliable. */
+            tcp_send(0x10, NULL, 0);
             deadline = pit_ticks_ms() + 6000;
         } else if (pn > 0) {
-            tcp_send(0x10, NULL, 0);              /* dup-ACK */
+            tcp_send(0x10, NULL, 0);              /* out of order -> dup-ACK */
         }
         if (fl & 0x01) {                          /* FIN */
             g_rcv += 1;

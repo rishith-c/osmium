@@ -179,6 +179,21 @@ So `https://www.google.com`, `https://en.wikipedia.org`, etc. all load. A bare
 hostname defaults to `https://`. Native in-kernel TLS is a (large) future
 project — see the roadmap.
 
+### Browser image mode (real rendering, incl. youtube.com)
+
+Text mode only shows readable HTML, which is useless for JavaScript apps like
+YouTube. So the browser has an **image mode** (toolbar `[Txt]`/`[Img]` button, or
+press **Tab**): it asks the host proxy to render the URL with a **real headless
+Chromium** (Playwright), then streams the resulting picture back as raw RGB,
+which the OS blits. So `youtube.com` actually shows up — you see the real
+rendered page. The kernel still can't run Chromium; it *displays what the host
+renders* (a cloud/remote-browser model). Up/Down scroll the image.
+
+Image mode needs the Python venv with Playwright (`make run` uses it
+automatically if `.venv` exists; otherwise: `python3 -m venv .venv && .venv/bin/pip
+install playwright pillow && .venv/bin/playwright install chromium`). A page image
+is ~2 MB, so over the toy TCP stack it takes ~15–20 s to transfer in QEMU.
+
 ## The Python interpreter (pylite)
 
 `src/apps/pylite.c` is a small, self-contained, tree-walking interpreter — a

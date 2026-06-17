@@ -27,6 +27,14 @@ int net_fetch(const char *url, char *buf, int cap, int *out_len,
         snprintf(full, sizeof(full), "https://%s", url);
     else
         snprintf(full, sizeof(full), "%s", url);
+    /* the guest reaches the host proxy at 10.0.2.2; on the host it's localhost */
+    char *gw = strstr(full, "10.0.2.2");
+    if (gw) {
+        char tmp[1024];
+        *gw = 0;
+        snprintf(tmp, sizeof(tmp), "%s127.0.0.1%s", full, gw + 8);
+        snprintf(full, sizeof(full), "%s", tmp);
+    }
 
     CURL *c = curl_easy_init();
     if (!c) { if (errbuf) snprintf(errbuf, errcap, "curl init failed"); return -1; }
