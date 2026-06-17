@@ -1,0 +1,23 @@
+#ifndef OSMIUM_COMPOSITOR_H
+#define OSMIUM_COMPOSITOR_H
+
+#include "window.h"
+
+#define MAX_WINDOWS 16
+
+void      comp_init(void);
+bool      comp_add(window_t *w);      /* false if full */
+void      comp_remove(window_t *w);   /* removes; does not destroy */
+void      comp_raise(window_t *w);    /* bring to top + focus */
+window_t *comp_focused(void);
+int       comp_count(void);
+window_t *comp_at(int index);         /* bottom (0) .. top */
+
+/* Returns true if the event was consumed by window chrome (titlebar/drag/
+ * close) or dispatched into a window; false if it fell through to the desktop
+ * (e.g. a click on empty background). */
+bool comp_handle_event(const input_event_t *ev);
+void comp_update(double dt);
+void comp_render(surface_t *screen);
+
+#endif /* OSMIUM_COMPOSITOR_H */

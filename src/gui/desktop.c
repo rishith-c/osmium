@@ -1,0 +1,162 @@
+#include "desktop.h"
+#include "gfx.h"
+#include "compositor.h"
+#include "cursor.h"
+#include "mem.h"
+#include "terminal.h"
+#include "filemanager.h"
+#include "settings.h"
+
+#define TASKBAR_H   34
+#define TASKBAR_BG  rgb(24, 26, 34)
+#define TASKBAR_TOP rgb(60, 64, 80)
+#define BTN_BG      rgb(44, 48, 62)
+#define BTN_HOVER   rgb(64, 70, 92)
+#define BTN_TEXT    rgb(230, 232, 240)
+
+static int    g_w, g_h;
+static int    g_cursor_x, g_cursor_y;
+static double g_uptime;
+
+typedef struct {
+    const char *label;
+    window_t *(*create)(int, int);
+} app_entry_t;
+
+static const app_entry_t g_apps[] = {
+    { "Terminal", terminal_window_create },
+    { "Files",    filemanager_window_create },
+    { "Settings", settings_window_create },
+};
+#define APP_COUNT ((int)ARRAY_LEN(g_apps))
+
+#define BTN_W 104
+#define BTN_GAP 6
+#define BTN_PAD 6
+
+static void button_rect(int i, int *x, int *y, int *w, int *h) {
+    *x = 8 + i * (BTN_W + BTN_GAP);
+    *y = g_h - TASKBAR_H + 4;
+    *w = BTN_W;
+    *h = TASKBAR_H - 8;
+}
+
+static window_t *find_window(const char *title) {
+    for (int i = 0; i < comp_count(); i++) {
+        window_t *w = comp_at(i);
+        if (kstrcmp(w->title, title) == 0) return w;
+    }
+    return NULL;
+}
+
+static void launch_app(int i) {
+    window_t *existing = find_window(g_apps[i].label);
+    if (existing) { comp_raise(existing); return; }
+    int cascade = comp_count() * 28;
+    int x = 60 + cascade, y = 50 + cascade;
+    window_t *w = g_apps[i].create(x, y);
+    if (w) comp_add(w);
+}
+
+void desktop_init(int screen_w, int screen_h) {
+    g_w = screen_w;
+    g_h = screen_h;
+    g_cursor_x = screen_w / 2;
+    g_cursor_y = screen_h / 2;
+    g_uptime = 0;
+
+    g_settings.bg_index = 0;
+    g_settings.donut_speed = 1.0;
+    g_settings.show_clock = true;
+
+    comp_init();
+    launch_app(0); /* Terminal up front: the donut greets you on boot */
+}
+
+void desktop_handle_event(const input_event_t *ev) {
+    if (ev->type == EV_MOUSE_MOVE || ev->type == EV_MOUSE_BUTTON) {
+        g_cursor_x = ev->mx;
+        g_cursor_y = ev->my;
+    }
+
+    if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed &&
+        ev->my >= g_h - TASKBAR_H) {
+        for (int i = 0; i < APP_COUNT; i++) {
+            int x, y, w, h;
+            button_rect(i, &x, &y, &w, &h);
+            if (ev->mx >= x && ev->mx < x + w && ev->my >= y && ev->my < y + h) {
+                launch_app(i);
+                return;
+            }
+        }
+        return; /* clicked empty taskbar */
+    }
+
+    comp_handle_event(ev);
+}
+
+void desktop_update(double dt) {
+    g_uptime += dt;
+    comp_update(dt);
+}
+
+static void draw_wallpaper(surface_t *fb) {
+    uint32_t base = settings_bg_color();
+    /* gentle vertical gradient toward darker at the bottom */
+    int top_r = rgb_r(base), top_g = rgb_g(base), top_b = rgb_b(base);
+    for (int y = 0; y < g_h; y++) {
+        int f = 100 - (y * 40) / (g_h ? g_h : 1); /* 100% .. 60% */
+        uint32_t c = rgb((uint8_t)(top_r * f / 100),
+                         (uint8_t)(top_g * f / 100),
+                         (uint8_t)(top_b * f / 100));
+        gfx_hline(fb, 0, y, g_w, c);
+    }
+    gfx_text(fb, 14, 12, "Osmium OS " OS_VERSION, rgb(255, 255, 255));
+    gfx_text(fb, 14, 30, "click a taskbar app  -  drag titlebars  -  X to close",
+             rgb(200, 205, 220));
+}
+
+static void draw_taskbar(surface_t *fb) {
+    int ty = g_h - TASKBAR_H;
+    gfx_fill_rect(fb, 0, ty, g_w, TASKBAR_H, TASKBAR_BG);
+    gfx_hline(fb, 0, ty, g_w, TASKBAR_TOP);
+
+    for (int i = 0; i < APP_COUNT; i++) {
+        int x, y, w, h;
+        button_rect(i, &x, &y, &w, &h);
+        bool open = find_window(g_apps[i].label) != NULL;
+        gfx_fill_rect(fb, x, y, w, h, open ? BTN_HOVER : BTN_BG);
+        gfx_rect(fb, x, y, w, h, TASKBAR_TOP);
+        gfx_text(fb, x + 10, y + (h - FONT_H) / 2, g_apps[i].label, BTN_TEXT);
+    }
+
+    if (g_settings.show_clock) {
+        int secs = (int)g_uptime;
+        char buf[16];
+        int mm = (secs / 60) % 60, ss = secs % 60;
+        buf[0] = 'u'; buf[1] = 'p'; buf[2] = ' ';
+        buf[3] = (char)('0' + mm / 10); buf[4] = (char)('0' + mm % 10);
+        buf[5] = ':';
+        buf[6] = (char)('0' + ss / 10); buf[7] = (char)('0' + ss % 10);
+        buf[8] = 0;
+        gfx_text(fb, g_w - 78, ty + (TASKBAR_H - FONT_H) / 2, buf, BTN_TEXT);
+    }
+}
+
+static void draw_cursor(surface_t *fb) {
+    for (int row = 0; row < CURSOR_H; row++) {
+        const char *line = cursor_bitmap[row];
+        for (int col = 0; col < CURSOR_W; col++) {
+            char c = line[col];
+            if (c == 'X') gfx_put(fb, g_cursor_x + col, g_cursor_y + row, rgb(0, 0, 0));
+            else if (c == '.') gfx_put(fb, g_cursor_x + col, g_cursor_y + row, rgb(255, 255, 255));
+        }
+    }
+}
+
+void desktop_render(surface_t *fb) {
+    draw_wallpaper(fb);
+    comp_render(fb);
+    draw_taskbar(fb);
+    draw_cursor(fb);
+}

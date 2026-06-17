@@ -1,0 +1,86 @@
+/*
+ * Headless render harness: drives the shared core with no display, simulating
+ * input, then writes the framebuffer to a 24-bit BMP. Used for verification and
+ * CI (`make shot`) — proves the desktop/donut/apps render without a GPU/window.
+ */
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+
+#include "desktop.h"
+#include "input.h"
+#include "surface.h"
+
+void *kmalloc(size_t n) { return malloc(n); }
+void  kfree(void *p) { free(p); }
+void *kmemset(void *d, int v, size_t n) { return memset(d, v, n); }
+void *kmemcpy(void *d, const void *s, size_t n) { return memcpy(d, s, n); }
+size_t kstrlen(const char *s) { return strlen(s); }
+int    kstrcmp(const char *a, const char *b) { return strcmp(a, b); }
+char  *kstrcpy(char *d, const char *s) { return strcpy(d, s); }
+
+#define W 1024
+#define H 660
+
+static void click(int x, int y) {
+    input_event_t e;
+    memset(&e, 0, sizeof(e));
+    e.type = EV_MOUSE_MOVE; e.mx = x; e.my = y; desktop_handle_event(&e);
+    e.type = EV_MOUSE_BUTTON; e.button = MOUSE_LEFT; e.pressed = 1; desktop_handle_event(&e);
+    e.pressed = 0; desktop_handle_event(&e);
+}
+
+static void write_bmp(const char *path, uint32_t *fb, int w, int h) {
+    FILE *f = fopen(path, "wb");
+    if (!f) { perror("fopen"); exit(1); }
+    int row = (w * 3 + 3) & ~3;
+    int imgsz = row * h;
+    int filesz = 54 + imgsz;
+    unsigned char hdr[54] = {0};
+    hdr[0]='B'; hdr[1]='M';
+    hdr[2]=filesz; hdr[3]=filesz>>8; hdr[4]=filesz>>16; hdr[5]=filesz>>24;
+    hdr[10]=54;
+    hdr[14]=40;
+    hdr[18]=w; hdr[19]=w>>8; hdr[20]=w>>16; hdr[21]=w>>24;
+    hdr[22]=h; hdr[23]=h>>8; hdr[24]=h>>16; hdr[25]=h>>24;
+    hdr[26]=1; hdr[28]=24;
+    fwrite(hdr, 1, 54, f);
+    unsigned char *line = malloc(row);
+    for (int y = h - 1; y >= 0; y--) {           /* BMP is bottom-up */
+        memset(line, 0, row);
+        for (int x = 0; x < w; x++) {
+            uint32_t c = fb[y * w + x];
+            line[x*3+0] = c & 0xFF;          /* B */
+            line[x*3+1] = (c >> 8) & 0xFF;   /* G */
+            line[x*3+2] = (c >> 16) & 0xFF;  /* R */
+        }
+        fwrite(line, 1, row, f);
+    }
+    free(line);
+    fclose(f);
+}
+
+int main(int argc, char **argv) {
+    const char *out = argc > 1 ? argv[1] : "osmium.bmp";
+    uint32_t *fb = malloc((size_t)W * H * 4);
+    surface_t screen = { fb, W, H, W };
+
+    desktop_init(W, H);
+    if (argc > 2 && strcmp(argv[2], "all") == 0) {
+        /* taskbar buttons live at the bottom; open Files and Settings */
+        click(170, 642);   /* Files    */
+        click(282, 642);   /* Settings */
+    }
+    /* move cursor somewhere tidy */
+    input_event_t mv; memset(&mv, 0, sizeof(mv));
+    mv.type = EV_MOUSE_MOVE; mv.mx = 760; mv.my = 420; desktop_handle_event(&mv);
+
+    for (int i = 0; i < 200; i++) {  /* let the donut spin a while */
+        desktop_update(1.0 / 60.0);
+        desktop_render(&screen);
+    }
+    write_bmp(out, fb, W, H);
+    printf("wrote %s (%dx%d)\n", out, W, H);
+    free(fb);
+    return 0;
+}
