@@ -297,14 +297,15 @@ static int tcp_recv(uint8_t **payload, int *plen, uint8_t *flags, uint32_t *seq,
     return 0;
 }
 
-int net_http_get(const char *host, int port, const char *path,
-                 char *buf, int cap, int *out_len, char *errbuf, int errcap) {
-    (void)errcap;
+/* connect to chost:port, send "GET <target> HTTP/1.0\r\nHost: <hosthdr>...",
+ * return the body. `target` is a path (direct) or absolute URL (proxy form). */
+static int http_request(const char *chost, int port, const char *target,
+                        const char *hosthdr, char *buf, int cap, int *out_len, char *errbuf) {
     if (out_len) *out_len = 0;
     if (!g_ready) { if (errbuf) kstrcpy(errbuf, "no network (DHCP failed)"); return -1; }
 
     uint32_t ip;
-    if (!dns_resolve(host, &ip)) { if (errbuf) kstrcpy(errbuf, "DNS lookup failed"); return -2; }
+    if (!dns_resolve(chost, &ip)) { if (errbuf) kstrcpy(errbuf, "DNS lookup failed"); return -2; }
 
     g_dstip = ip; g_dport = (uint16_t)(port ? port : 80);
     g_lport = (uint16_t)(49152 + (pit_ticks_ms() & 0x3FFF));
@@ -323,23 +324,23 @@ int net_http_get(const char *host, int port, const char *path,
     tcp_send(0x10, NULL, 0);     /* ACK */
 
     /* send request */
-    char req[600];
+    char req[1200];
     int n = 0;
     const char *m1 = "GET ";
     for (int i = 0; m1[i]; i++) req[n++] = m1[i];
-    const char *pp = (path && path[0]) ? path : "/";
-    for (int i = 0; pp[i] && n < 400; i++) req[n++] = pp[i];
+    const char *pp = (target && target[0]) ? target : "/";
+    for (int i = 0; pp[i] && n < 900; i++) req[n++] = pp[i];
     const char *m2 = " HTTP/1.0\r\nHost: ";
     for (int i = 0; m2[i]; i++) req[n++] = m2[i];
-    for (int i = 0; host[i] && n < 560; i++) req[n++] = host[i];
-    const char *m3 = "\r\nUser-Agent: Osmium/0.1\r\nConnection: close\r\n\r\n";
+    for (int i = 0; hosthdr[i] && n < 1100; i++) req[n++] = hosthdr[i];
+    const char *m3 = "\r\nUser-Agent: Mozilla/5.0 (Osmium)\r\nConnection: close\r\n\r\n";
     for (int i = 0; m3[i]; i++) req[n++] = m3[i];
     req[n] = 0;
     tcp_send(0x18, (const uint8_t *)req, n);   /* PSH+ACK */
     g_snd += n;
 
     /* receive response */
-    static char raw[200000];
+    static char raw[500000];
     int total = 0;
     deadline = pit_ticks_ms() + 6000;
     int done = 0;
@@ -384,6 +385,51 @@ int net_http_get(const char *host, int port, const char *path,
     return status ? status : 200;
 }
 
+static char low(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c; }
+static int has_scheme(const char *u) {
+    return (low(u[0])=='h'&&low(u[1])=='t'&&low(u[2])=='t'&&low(u[3])=='p') &&
+           (u[4]==':' || (low(u[4])=='s' && u[5]==':'));
+}
+
+/* split url -> https?, host, port, path */
+static int url_split(const char *url, int *https, char *host, int hcap, int *port, char *path, int pcap) {
+    *https = 0; *port = 0;
+    const char *p = url;
+    if (has_scheme(url)) {
+        const char *q = p + 4;
+        if (low(q[0]) == 's') { *https = 1; q++; }
+        if (q[0]==':'&&q[1]=='/'&&q[2]=='/') p = q + 3;
+    } else {
+        *https = 1;                 /* bare host -> https */
+    }
+    int hi = 0;
+    while (*p && *p!='/' && *p!=':' && hi<hcap-1) host[hi++]=*p++;
+    host[hi]=0;
+    if (*p==':') { p++; int v=0; while(*p>='0'&&*p<='9'){v=v*10+(*p-'0');p++;} *port=v; }
+    int pi=0; path[pi++]='/'; if (*p=='/') p++;
+    while (*p && pi<pcap-1) path[pi++]=*p++;
+    path[pi]=0;
+    if (!*port) *port = *https ? 443 : 80;
+    return hi>0;
+}
+
+int net_fetch(const char *url, char *buf, int cap, int *out_len, char *errbuf, int errcap) {
+    (void)errcap;
+    int https, port; char host[160], path[1024];
+    if (!url_split(url, &https, host, sizeof host, &port, path, sizeof path)) {
+        if (errbuf) kstrcpy(errbuf, "bad URL"); return -10;
+    }
+    if (https) {
+        /* the kernel has no TLS: send an absolute-URL GET to the host proxy */
+        char absurl[1100]; int o = 0;
+        if (!has_scheme(url)) { const char *s="https://"; for (int i=0;s[i];i++) absurl[o++]=s[i]; }
+        for (int i=0; url[i] && o<1098; i++) absurl[o++]=url[i];
+        absurl[o]=0;
+        return http_request("10.0.2.2", 8080, absurl, host, buf, cap, out_len, errbuf);
+    }
+    return http_request(host, port, path, host, buf, cap, out_len, errbuf);
+}
+
 int net_available(void) { return g_ready; }
 
 static void log_ip(const char *label, uint32_t ip) {
@@ -410,7 +456,7 @@ void net_baremetal_init(uint64_t hhdm) {
     {
         static char body[4096];
         int blen = 0; char err[96]; err[0] = 0;
-        int code = net_http_get("example.com", 80, "/", body, sizeof(body), &blen, err, sizeof(err));
+        int code = net_fetch("http://example.com", body, sizeof(body), &blen, err, sizeof(err));
         serial_puts("net: GET http://example.com -> ");
         if (code < 0) { serial_puts("error: "); serial_puts(err); serial_puts("\n"); }
         else { serial_puts("HTTP "); serial_putdec(code); serial_puts(", ");

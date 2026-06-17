@@ -6,8 +6,8 @@ software-rendered graphical **desktop** with a window manager, **PS/2 keyboard
 and mouse** drivers, and a **terminal that runs a smooth spinning ASCII donut** —
 plus a file manager, a **Notes** editor, a **Python** interpreter (written from
 scratch), a **Calculator**, a **web Browser** backed by a **from-scratch TCP/IP
-network stack** (real `http://` over QEMU's NAT), a real-time clock, and a
-settings app.
+network stack** (with `https://` via a host TLS proxy — real sites like Google
+load), a real-time clock, and a settings app.
 
 The same GUI/terminal/app code also builds as a native **SDL2 app** on
 macOS/Linux, so you can see and hack on the desktop instantly without an
@@ -63,8 +63,9 @@ emulator. (That hosted path is also how the renderer is verified — see
   - **Settings** — wallpaper, donut speed, taskbar clock.
 - **Networking (bare metal):** PCI enumeration → Intel **e1000** NIC driver →
   **ARP / IPv4 / UDP / DHCP / DNS / TCP / HTTP**, all from scratch. The OS gets
-  a DHCP lease, resolves names, and fetches `http://` pages through QEMU's
-  user-mode NAT. (HTTP only — there is no TLS, so `https://` won't load.)
+  a DHCP lease, resolves names, and fetches pages through QEMU's user-mode NAT.
+  **HTTPS** works via a host-side TLS proxy (the kernel has no crypto stack); the
+  hosted build uses libcurl. So real sites like `google.com` load.
 - **Real-time clock** from the CMOS RTC, shown live in the taskbar.
 - **App shortcuts:** F1–F7 launch/focus Terminal, Files, Browser, Notes,
   Python, Calculator, Settings.
@@ -165,10 +166,18 @@ net: ready
 net: GET http://example.com -> HTTP 200, 559 bytes
 ```
 
-The **hosted** build implements the same `net.h` interface with the host's BSD
-sockets, so the Browser fetches live sites there too. **HTTP only** on both:
-there's no TLS stack, so `https://` URLs report an error. Good plain-HTTP test
-sites: `http://example.com`, `http://neverssl.com`, `http://info.cern.ch`.
+**HTTPS** works too, but the TLS is terminated *outside* the kernel (the kernel
+has no crypto stack):
+- **Hosted** build: `net.h` is implemented with **libcurl**, so the Browser does
+  real HTTP + HTTPS + redirects directly.
+- **Bare-metal** build: `https://` requests are sent as absolute-URL HTTP to a
+  tiny **host proxy** (`tools/osmium-proxy.py`) reachable at `10.0.2.2:8080` via
+  QEMU's NAT; the proxy does the real TLS fetch and returns the page. `make run`
+  starts and stops this proxy automatically.
+
+So `https://www.google.com`, `https://en.wikipedia.org`, etc. all load. A bare
+hostname defaults to `https://`. Native in-kernel TLS is a (large) future
+project — see the roadmap.
 
 ## The Python interpreter (pylite)
 
@@ -229,8 +238,9 @@ interpreter, a calculator, a real TCP/IP stack + web browser, a real-time clock,
 a file manager, settings, and a kernel heap.
 Intentionally **not** implemented (natural next steps for a prototype): a
 preemptive scheduler and userland processes, a **persistent on-disk**
-filesystem (the VFS lives in RAM, so files reset on reboot), **TLS/HTTPS**,
-paging-backed allocation, ELF program loading, and a syscall ABI.
+filesystem (the VFS lives in RAM, so files reset on reboot), **native in-kernel
+TLS** (HTTPS currently relies on a host proxy / libcurl), paging-backed
+allocation, ELF program loading, and a syscall ABI.
 
 ## License
 

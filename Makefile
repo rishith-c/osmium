@@ -95,14 +95,17 @@ QEMU_FLAGS := -M q35 -m 512M -cdrom $(ISO) -boot d -serial stdio \
               -netdev user,id=n0 -device e1000,netdev=n0
 
 run: $(ISO)
-	qemu-system-x86_64 $(QEMU_FLAGS)
+	@echo "starting HTTPS proxy (for https:// in the browser)..."
+	@python3 tools/osmium-proxy.py & echo $$! > /tmp/osmium-proxy.pid; sleep 0.3
+	-qemu-system-x86_64 $(QEMU_FLAGS)
+	@kill `cat /tmp/osmium-proxy.pid` 2>/dev/null; rm -f /tmp/osmium-proxy.pid; echo "proxy stopped"
 
 # ---------------- hosted ----------------
 hosted: $(HOSTED)
 
 $(HOSTED): $(CORE_SRC) src/platform/hosted/main.c src/platform/hosted/net_hosted.c
 	@mkdir -p $(BUILD)
-	$(CC) $(HCFLAGS) `pkg-config --cflags sdl2` $^ `pkg-config --libs sdl2` -o $@
+	$(CC) $(HCFLAGS) `pkg-config --cflags sdl2` $^ `pkg-config --libs sdl2` -lcurl -o $@
 
 run-hosted: hosted
 	./$(HOSTED)
@@ -112,7 +115,7 @@ shot: $(SHOT)
 
 $(SHOT): $(CORE_SRC) src/platform/hosted/shot.c src/platform/hosted/net_hosted.c
 	@mkdir -p $(BUILD)
-	$(CC) $(HCFLAGS) $^ -o $@
+	$(CC) $(HCFLAGS) $^ -lcurl -o $@
 
 clean:
 	rm -rf $(BUILD) $(ISO)

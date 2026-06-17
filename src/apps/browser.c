@@ -5,8 +5,8 @@
 
 #define BAR_H    26
 #define STATUS_H 18
-#define PAGE_CAP 200000
-#define RAW_CAP  400000
+#define PAGE_CAP 220000
+#define RAW_CAP  500000
 
 #define URL_MAX  240
 
@@ -37,26 +37,6 @@ static int tageq(const char *a, const char *b) { while (*a&&*b){ if(*a!=*b) retu
 
 static void set_status(browser_state_t *st, const char *s) {
     int i=0; for(; s[i]&&i<179; i++) st->status[i]=s[i]; st->status[i]=0;
-}
-
-/* ---- URL parsing: http://host[:port]/path ---- */
-static int parse_url(const char *url, char *host, int hcap, int *port, char *path, int pcap, int *is_https) {
-    *is_https = 0; *port = 80;
-    const char *p = url;
-    if (b_lower(p[0])=='h'&&b_lower(p[1])=='t'&&b_lower(p[2])=='t'&&b_lower(p[3])=='p') {
-        const char *q = p + 4;
-        if (b_lower(q[0])=='s') { *is_https = 1; q++; }
-        if (q[0]==':'&&q[1]=='/'&&q[2]=='/') p = q + 3;
-    }
-    int hi=0;
-    while (*p && *p!='/' && *p!=':' && hi<hcap-1) host[hi++]=*p++;
-    host[hi]=0;
-    if (*p==':') { p++; int v=0; while(*p>='0'&&*p<='9'){v=v*10+(*p-'0');p++;} *port=v?v:80; }
-    int pi=0; path[pi++]='/';
-    if (*p=='/') p++;
-    while (*p && pi<pcap-1) path[pi++]=*p++;
-    path[pi]=0;
-    return hi>0;
 }
 
 /* ---- decode a few HTML entities ---- */
@@ -116,27 +96,19 @@ static void html_to_text(const char *src, char *dst, int cap, char *title, int t
 }
 
 static void load(browser_state_t *st, const char *url) {
-    char host[128], path[URL_MAX]; int port, https;
-    if (!parse_url(url, host, sizeof(host), &port, path, sizeof(path), &https)) {
-        set_status(st, "bad URL"); return;
-    }
-    if (https) {
-        set_status(st, "HTTPS is not supported (no TLS) - try an http:// site");
-        st->page[0]=0; st->page_len=0; st->scroll=0;
-        return;
-    }
     if (!net_available()) { set_status(st, "no network backend"); return; }
 
     set_status(st, "loading...");
     char *raw = (char *)kmalloc(RAW_CAP);
     int blen=0; char err[96]; err[0]=0;
-    int code = net_http_get(host, port, path, raw, RAW_CAP, &blen, err, sizeof(err));
+    int code = net_fetch(url, raw, RAW_CAP, &blen, err, sizeof(err));
     if (code < 0) {
         kfree(raw);
         char m[160]; int o=0; const char *pre="error: ";
         for (int i=0;pre[i];i++) m[o++]=pre[i];
         for (int i=0;err[i]&&o<159;i++) m[o++]=err[i];
         m[o]=0; set_status(st, m);
+        st->page[0]=0; st->page_len=0; st->scroll=0;
         return;
     }
     html_to_text(raw, st->page, PAGE_CAP, st->title, sizeof(st->title));
@@ -148,8 +120,7 @@ static void load(browser_state_t *st, const char *url) {
     const char *pre="HTTP "; for(int i=0;pre[i];i++) m[o++]=pre[i];
     m[o++]=(char)('0'+(code/100)%10); m[o++]=(char)('0'+(code/10)%10); m[o++]=(char)('0'+code%10);
     m[o++]=' ';
-    if (st->title[0]) { for(int i=0;st->title[i]&&o<179;i++) m[o++]=st->title[i]; }
-    else { for(int i=0;host[i]&&o<179;i++) m[o++]=host[i]; }
+    for(int i=0;st->title[i]&&o<179;i++) m[o++]=st->title[i];
     m[o]=0; set_status(st, m);
 }
 
@@ -271,15 +242,14 @@ static void browser_close(window_t *w) {
 static const char *HOME =
     "Osmium Browser\n"
     "\n"
-    "A from-scratch HTTP browser. There is no TLS, so only http:// pages load "
-    "(most of the web is https:// and will not work).\n"
+    "Type a URL and press Enter. A bare name defaults to https://. Use < to go "
+    "back, R to reload, and Up/Down to scroll.\n"
     "\n"
-    "Type a URL in the address bar above and press Enter. Use the < button to go "
-    "back and R to reload. Arrow Up/Down scroll this page.\n"
-    "\n"
-    "Try these plain-HTTP sites:\n"
+    "HTTPS works via a host-side TLS proxy (the kernel has no TLS of its own), "
+    "so real sites load:\n"
+    "  https://www.google.com\n"
+    "  https://en.wikipedia.org\n"
     "  http://example.com\n"
-    "  http://neverssl.com\n"
     "  http://info.cern.ch\n";
 
 window_t *browser_window_create(int x, int y) {
@@ -290,7 +260,7 @@ window_t *browser_window_create(int x, int y) {
     st->page = (char *)kmalloc(PAGE_CAP);
     kstrcpy(st->page, HOME);
     st->page_len = (int)kstrlen(st->page);
-    kstrcpy(st->url, "http://example.com");
+    kstrcpy(st->url, "https://www.google.com");
     st->url_len = (int)kstrlen(st->url);
     set_status(st, net_available() ? "ready" : "no network backend");
 

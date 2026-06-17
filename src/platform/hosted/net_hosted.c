@@ -1,74 +1,57 @@
-/* Hosted networking backend: real HTTP via the host's BSD sockets. */
+/* Hosted networking backend: real HTTP + HTTPS via libcurl (the host's TLS). */
 #include "net.h"
 
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
-#include <sys/socket.h>
-#include <netdb.h>
+#include <curl/curl.h>
 
 int net_available(void) { return 1; }
 
-static void seterr(char *e, int cap, const char *m) {
-    if (e && cap > 0) { int i = 0; for (; m[i] && i < cap - 1; i++) e[i] = m[i]; e[i] = 0; }
+struct buf { char *p; int cap, len; };
+
+static size_t on_data(void *ptr, size_t sz, size_t nm, void *ud) {
+    struct buf *b = (struct buf *)ud;
+    int n = (int)(sz * nm);
+    int copy = n;
+    if (b->len + copy > b->cap - 1) copy = b->cap - 1 - b->len;
+    if (copy > 0) { memcpy(b->p + b->len, ptr, copy); b->len += copy; }
+    return sz * nm; /* consume all so curl keeps going */
 }
 
-int net_http_get(const char *host, int port, const char *path,
-                 char *buf, int cap, int *out_len, char *errbuf, int errcap) {
+int net_fetch(const char *url, char *buf, int cap, int *out_len,
+              char *errbuf, int errcap) {
     if (out_len) *out_len = 0;
-    char portstr[8];
-    snprintf(portstr, sizeof(portstr), "%d", port ? port : 80);
+    buf[0] = 0;
 
-    struct addrinfo hints, *res = NULL;
-    memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_INET;
-    hints.ai_socktype = SOCK_STREAM;
-    if (getaddrinfo(host, portstr, &hints, &res) != 0 || !res) {
-        seterr(errbuf, errcap, "DNS lookup failed");
-        return -1;
+    char full[1024];
+    if (strncmp(url, "http://", 7) != 0 && strncmp(url, "https://", 8) != 0)
+        snprintf(full, sizeof(full), "https://%s", url);
+    else
+        snprintf(full, sizeof(full), "%s", url);
+
+    CURL *c = curl_easy_init();
+    if (!c) { if (errbuf) snprintf(errbuf, errcap, "curl init failed"); return -1; }
+
+    struct buf b = { buf, cap, 0 };
+    curl_easy_setopt(c, CURLOPT_URL, full);
+    curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(c, CURLOPT_MAXREDIRS, 8L);
+    curl_easy_setopt(c, CURLOPT_TIMEOUT, 15L);
+    curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, on_data);
+    curl_easy_setopt(c, CURLOPT_WRITEDATA, &b);
+    curl_easy_setopt(c, CURLOPT_USERAGENT, "Mozilla/5.0 (Osmium)");
+    curl_easy_setopt(c, CURLOPT_ACCEPT_ENCODING, "identity");
+
+    CURLcode rc = curl_easy_perform(c);
+    if (rc != CURLE_OK) {
+        if (errbuf) snprintf(errbuf, errcap, "%s", curl_easy_strerror(rc));
+        curl_easy_cleanup(c);
+        return -2;
     }
+    long code = 0;
+    curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &code);
+    curl_easy_cleanup(c);
 
-    int fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
-    if (fd < 0) { freeaddrinfo(res); seterr(errbuf, errcap, "socket() failed"); return -2; }
-    if (connect(fd, res->ai_addr, res->ai_addrlen) != 0) {
-        close(fd); freeaddrinfo(res); seterr(errbuf, errcap, "connect failed"); return -3;
-    }
-    freeaddrinfo(res);
-
-    char req[1024];
-    int rn = snprintf(req, sizeof(req),
-        "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: Osmium/0.1\r\n"
-        "Accept: text/html,text/plain\r\nConnection: close\r\n\r\n",
-        path && path[0] ? path : "/", host);
-    if (write(fd, req, rn) != rn) { close(fd); seterr(errbuf, errcap, "write failed"); return -4; }
-
-    /* read entire response */
-    static char raw[1 << 20];
-    int total = 0, n;
-    while ((n = (int)read(fd, raw + total, (int)sizeof(raw) - 1 - total)) > 0) {
-        total += n;
-        if (total >= (int)sizeof(raw) - 1) break;
-    }
-    close(fd);
-    raw[total] = 0;
-    if (total == 0) { seterr(errbuf, errcap, "empty response"); return -5; }
-
-    /* parse status code */
-    int status = 0;
-    if (total > 12 && strncmp(raw, "HTTP/", 5) == 0) {
-        const char *sp = strchr(raw, ' ');
-        if (sp) status = (int)strtol(sp + 1, NULL, 10);
-    }
-
-    /* split headers / body */
-    char *body = strstr(raw, "\r\n\r\n");
-    body = body ? body + 4 : raw;
-    int blen = total - (int)(body - raw);
-    if (blen < 0) blen = 0;
-    if (blen > cap - 1) blen = cap - 1;
-    memcpy(buf, body, blen);
-    buf[blen] = 0;
-    if (out_len) *out_len = blen;
-    return status ? status : 200;
+    buf[b.len] = 0;
+    if (out_len) *out_len = b.len;
+    return (int)code;
 }
