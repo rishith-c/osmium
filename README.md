@@ -47,20 +47,32 @@ emulator. (That hosted path is also how the renderer is verified — see
   (scancode set 1, shift/caps), **PS/2 mouse** (IRQ12, 3-byte packets).
 - **GUI / window manager:** 32-bpp software compositor — z-ordered windows,
   focus, titlebars with **minimize / maximize / close**, **drag-to-move**,
-  **edge-snapping** (drag to the top = maximize, to a side = half screen), drop
-  shadows, an 8×16 bitmap font, a mouse cursor, wallpaper, **4 switchable
-  themes**, a **Start menu** (2-column app grid) and a taskbar showing open
+  **snapping** (drag to the top = maximize, to a side = half screen, to a corner
+  = quarter tile), **Alt+Tab** window switching, **3 virtual desktops** (taskbar
+  [1][2][3] switcher) with **send-to-workspace** (Alt+1/2/3), drop shadows, an
+  8×16 bitmap font, a mouse cursor, wallpaper, **4 switchable themes**, a
+  **Start menu** (2-column app grid, type to search) and a taskbar showing open
   windows + a live clock.
+- **Desktop / shell:** clickable **desktop icons** on the wallpaper, a
+  **right-click context menu** (quick-launch apps + start the screensaver), a
+  **taskbar clock popup** (big time, weekday, date, and a mini month calendar
+  with today highlighted), transient **toast notifications** (top-right, e.g. on
+  save / file ops / boot), and an idle **starfield screensaver** after 15 s
+  (any input wakes it).
 - **Terminal:** opens with the Andy-Sloane-style spinning ASCII donut, and is a
   real **shell** over the filesystem — `ls`, `cd`, `pwd`, `cat`, `echo`,
   `mkdir`, `touch`, `rm`, `clear`, `run <file.py>` and `py <expr>` (both execute
   through the Python interpreter), plus `donut` / `ver`.
-- **26 apps**, including:
-  - **Files** (writable VFS browser + preview), **Notes** (editor that saves to
-    disk), **Python** (pylite code editor + run), **Calculator**, **Browser**
-    (text + real rendered pages — see below), **Paint**, **Clock**,
-    **System Monitor**, **Task Manager**, **Stopwatch**, **Calendar**,
-    **Piano** (PC-speaker sound), **Settings**.
+- **29 apps**, including:
+  - **Files** (writable VFS browser + preview; **click a file to open it in the
+    matching app** — text → Notes, `.py` → Python, loaded with that file — plus
+    **drag-and-drop move**, and **+D** new folder / **+F** new file / **Del**
+    delete, all persisted to disk), **Notes** (editor that saves to disk),
+    **Python** (pylite code editor + run), **Calculator**, **Browser** (text +
+    real rendered pages — see below), **Paint**, **Clock**, **Analog** (analog
+    clock with RTC hands), **System Monitor**, **Task Manager**, **Stopwatch**,
+    **Calendar**, **Converter** (Length / Temp / Weight units), **Mandelbrot**
+    (zoomable fractal explorer), **Piano** (PC-speaker sound), **Settings**.
   - **13 games:** Minesweeper, 2048, Snake, Tetris, Game of Life, Pong, Reversi,
     Connect Four, Breakout, Memory, Sudoku, Tic-Tac-Toe (and the donut).
 - **pylite** — a from-scratch Python-subset interpreter (lexer/parser/evaluator)
@@ -140,7 +152,10 @@ desktop up - entering main loop
 - **Terminal:** type a command and press Enter. Try `help`, then `faster`,
   `slower`, `stop`, `spin`.
 - **Files:** click `[..]` to go up, a `[D]` folder to enter it, an `[F]` file to
-  preview its contents.
+  preview it; click an already-previewed file again to **open** it in the
+  matching app (text → Notes, `.py` → Python). **Drag** a file onto a folder or
+  `[..]` to move it. **+D** makes a new folder, **+F** a new file, **Del**
+  deletes the selection — all saved to disk.
 - **Notes:** type freely (arrows, Home/End, Backspace/Delete all work). Press
   **Ctrl+S** to save to `/home/user/notes/scratch.txt`.
 - **Python:** edit code in the top pane, press **Ctrl+R** to run it (output
@@ -252,11 +267,87 @@ both a real kernel and an instantly-runnable demo. Details in
   use `make shot` to render headlessly to a BMP instead.
 - **Rebuild from scratch** — `make clean && make run`.
 
+## Screenshot gallery
+
+A tour of the features added since the screenshots above.
+
+![Virtual desktops](screenshots/workspaces.png)
+
+> Three virtual desktops, each with its own windows; the taskbar `[1][2][3]`
+> switches between them.
+
+![Send window to workspace](screenshots/send-to-workspace.png)
+
+> **Alt+1/2/3** sends the focused window to that desktop (and follows it there).
+
+![Corner-snap quarter tiling](screenshots/corner-snap.png)
+
+> Dragging a window into a corner tiles it to that quarter of the screen.
+
+![Alt+Tab window switching](screenshots/alt-tab.png)
+
+> Holding **Alt** and pressing **Tab** cycles focus through the open windows.
+
+![Taskbar clock popup](screenshots/clock-popup.png)
+
+> Clicking the taskbar clock opens a popup with the big time, weekday, date, and
+> a mini month calendar with today highlighted.
+
+![Idle starfield screensaver](screenshots/screensaver.png)
+
+> After 15 s of no input, a starfield screensaver takes over; any key or click
+> wakes it.
+
+![Right-click desktop context menu](screenshots/context-menu.png)
+
+> Right-clicking the wallpaper opens a context menu of quick-launch apps plus
+> "Start screensaver".
+
+![Start-menu search](screenshots/start-search.png)
+
+> Typing in the Start menu filters the app list; **Enter** launches the top
+> match, **Esc** closes.
+
+![Clickable desktop icons](screenshots/desktop-icons.png)
+
+> Clickable icons on the wallpaper launch Terminal, Files, Browser, Notes,
+> Python, Calculator, Paint, and Settings.
+
+![Mandelbrot viewer with a toast notification](screenshots/mandelbrot-toast.png)
+
+> The zoomable **Mandelbrot** explorer, with a transient toast notification in
+> the top-right corner.
+
+![Analog clock](screenshots/analog-clock.png)
+
+> The **Analog** clock app draws hour/minute/second hands from the hardware RTC.
+
+![Unit converter](screenshots/converter.png)
+
+> The **Converter** app converts Length, Temperature, and Weight units.
+
+![Drag-and-drop file move](screenshots/drag-drop.png)
+
+> Dragging a file onto a folder (or `[..]`) in **Files** moves it; the change
+> persists to disk.
+
+![File operations in Files](screenshots/file-ops.png)
+
+> **+D** new folder, **+F** new file, **Del** delete selected — auto-named and
+> persisted.
+
+![Opening a file from Files](screenshots/file-open.png)
+
+> Clicking a file in **Files** opens it in the matching app, loaded with that
+> file.
+
 ## Status / roadmap
 
 Implemented: boot, framebuffer GUI, keyboard + mouse, a compositor/WM with
-move/minimize/maximize/edge-snapping + Start menu + themes, a shell terminal,
-26 apps, a Python-subset interpreter, a real TCP/IP stack + web browser (text +
+move/minimize/maximize, full edge + corner snapping, Alt+Tab, and 3 virtual
+desktops (send-to-workspace) + a searchable Start menu + themes + desktop
+icons + context menu + clock popup + screensaver + toasts, a shell terminal,
+29 apps, a Python-subset interpreter, a real TCP/IP stack + web browser (text +
 host-rendered image mode), a real-time clock, PC-speaker sound, an ATA disk
 driver with **persistent** files + settings, and a kernel heap.
 Intentionally **not** implemented (natural next steps): a preemptive scheduler

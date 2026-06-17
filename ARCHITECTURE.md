@@ -1,9 +1,10 @@
 # Osmium OS — Architecture
 
 Osmium is a small but genuinely bootable x86-64 operating-system prototype with a
-software-rendered graphical desktop, PS/2 keyboard + mouse drivers, draggable
-windows, a terminal that renders a smooth spinning ASCII **donut**, plus a file
-manager and a settings app.
+software-rendered graphical desktop, PS/2 keyboard + mouse drivers, a window
+manager (drag, snap, Alt+Tab, 3 virtual desktops), a terminal that renders a
+smooth spinning ASCII **donut**, plus 29 apps including a file manager and a
+settings app.
 
 It is designed so the **same GUI/terminal/app code** runs in two places:
 
@@ -161,8 +162,15 @@ in a *real* terminal widget.
 titlebar (title + close box), 1-px border, and blits its content surface.
 Mouse-down on a titlebar raises+focuses the window and begins a drag; on the
 close box it destroys the window; inside the content it is translated to
-window-local coordinates and dispatched to that window's `on_event`. The desktop
-draws a wallpaper and a bottom taskbar with one button per app.
+window-local coordinates and dispatched to that window's `on_event`. Dragging a
+window to a screen edge **snaps** it (top = maximize, side = half, corner =
+quarter tile); the maximize box toggles fullscreen and restores the pre-drag
+rect. **Alt+Tab** (`comp_cycle_focus`) round-robins focus. Each window carries a
+`workspace` field, so the compositor implements **3 virtual desktops**: it only
+draws/dispatches windows on the current workspace, `comp_set_workspace` switches,
+and `comp_send_to_workspace` moves a window between them. The desktop draws a
+wallpaper, clickable icons, and a bottom taskbar with the workspace switcher and
+one button per app.
 
 ## Build & toolchain
 
@@ -176,15 +184,19 @@ See `README.md` for exact commands.
 
 ## Roadmap (intentional cut lines for a "prototype")
 
-Implemented: boot, framebuffer GUI, kbd+mouse (arrows/Ctrl/F-keys), a
-compositor/WM with move/minimize/maximize/edge-snap + Start menu + 4 themes, a
-shell terminal (donut + VFS commands + Python), 26 apps, the pylite interpreter,
-a from-scratch TCP/IP stack (e1000 + ARP/IP/UDP/DHCP/DNS/TCP/HTTP) + web browser
-with a host-rendered image mode, a real-time clock, PC-speaker sound, an ATA
-disk driver with persistent files + settings, and the heap. The platform
+Implemented: boot, framebuffer GUI, kbd+mouse (arrows/Ctrl/Alt/F-keys), a
+compositor/WM with move/minimize/maximize, **full edge + corner snapping**,
+**Alt+Tab**, and **3 virtual desktops** (with send-to-workspace) + a searchable
+Start menu + 4 themes + desktop icons + context menu + clock popup + screensaver
++ toasts, a shell terminal (donut + VFS commands + Python), 29 apps, the pylite
+interpreter, a from-scratch TCP/IP stack (e1000 + ARP/IP/UDP/DHCP/DNS/TCP/HTTP)
++ web browser with a host-rendered image mode, a real-time clock, PC-speaker
+sound, and an ATA disk driver with persistent files + settings (including
+**drag-and-drop** file move and new/delete in Files), and the heap. The platform
 boundary is a handful of small headers — `mem.h`, `net.h`, `clock.h`,
 `storage.h` (block I/O), `sound.h` — each implemented by the host on the hosted
-target and by the kernel on bare metal. Deliberately omitted (next steps):
-preemptive scheduler & userland processes, a *structured* on-disk filesystem
-(persistence is a flat serialized blob), **native TLS/HTTPS**, paging-backed
-`mmap`, ELF program loading, and a syscall ABI.
+target and by the kernel on bare metal. With virtual desktops, full snapping,
+Alt+Tab, and DnD now done, the remaining frontier is **preemptive multitasking**
+(a scheduler + userland processes) and a **structured on-disk filesystem**
+(persistence is still a flat serialized blob) — along with native TLS/HTTPS,
+paging-backed `mmap`, ELF program loading, and a syscall ABI.
