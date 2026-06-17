@@ -6,6 +6,9 @@
 #include "terminal.h"
 #include "filemanager.h"
 #include "settings.h"
+#include "notes.h"
+#include "pyapp.h"
+#include "calculator.h"
 
 #define TASKBAR_H   34
 #define TASKBAR_BG  rgb(24, 26, 34)
@@ -24,14 +27,17 @@ typedef struct {
 } app_entry_t;
 
 static const app_entry_t g_apps[] = {
-    { "Terminal", terminal_window_create },
-    { "Files",    filemanager_window_create },
-    { "Settings", settings_window_create },
+    { "Terminal",   terminal_window_create },
+    { "Files",      filemanager_window_create },
+    { "Notes",      notes_window_create },
+    { "Python",     pyapp_window_create },
+    { "Calculator", calculator_window_create },
+    { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
 
-#define BTN_W 104
-#define BTN_GAP 6
+#define BTN_W 96
+#define BTN_GAP 5
 #define BTN_PAD 6
 
 static void button_rect(int i, int *x, int *y, int *w, int *h) {
@@ -79,6 +85,12 @@ void desktop_handle_event(const input_event_t *ev) {
         g_cursor_y = ev->my;
     }
 
+    if (ev->type == EV_KEY_DOWN && ev->key >= KEY_F1 && ev->key <= KEY_F6) {
+        int idx = ev->key - KEY_F1;
+        if (idx < APP_COUNT) launch_app(idx);
+        return;
+    }
+
     if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed &&
         ev->my >= g_h - TASKBAR_H) {
         for (int i = 0; i < APP_COUNT; i++) {
@@ -112,7 +124,7 @@ static void draw_wallpaper(surface_t *fb) {
         gfx_hline(fb, 0, y, g_w, c);
     }
     gfx_text(fb, 14, 12, "Osmium OS " OS_VERSION, rgb(255, 255, 255));
-    gfx_text(fb, 14, 30, "click a taskbar app  -  drag titlebars  -  X to close",
+    gfx_text(fb, 14, 30, "taskbar or F1-F6 to open apps  -  drag titlebars  -  X to close",
              rgb(200, 205, 220));
 }
 

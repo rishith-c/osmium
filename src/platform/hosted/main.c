@@ -33,6 +33,15 @@ static int map_key(SDL_Keycode k) {
     case SDLK_RIGHT: return KEY_RIGHT;
     case SDLK_UP: return KEY_UP;
     case SDLK_DOWN: return KEY_DOWN;
+    case SDLK_DELETE: return KEY_DELETE;
+    case SDLK_HOME: return KEY_HOME;
+    case SDLK_END: return KEY_END;
+    case SDLK_F1: return KEY_F1;
+    case SDLK_F2: return KEY_F2;
+    case SDLK_F3: return KEY_F3;
+    case SDLK_F4: return KEY_F4;
+    case SDLK_F5: return KEY_F5;
+    case SDLK_F6: return KEY_F6;
     default: return 0;
     }
 }
@@ -85,8 +94,15 @@ int main(int argc, char **argv) {
                           : MOUSE_LEFT;
                 desktop_handle_event(&ev); break;
             case SDL_KEYDOWN: {
-                int k = map_key(e.key.keysym.sym);
+                SDL_Keycode sym = e.key.keysym.sym;
+                int k = map_key(sym);
                 if (k) { ev.type = EV_KEY_DOWN; ev.key = k; desktop_handle_event(&ev); }
+                else if ((e.key.keysym.mod & KMOD_CTRL) && sym >= 'a' && sym <= 'z') {
+                    ev.type = EV_KEY_DOWN;
+                    ev.ch = (char)(sym - 'a' + 1);   /* Ctrl+A..Z -> 1..26 */
+                    ev.key = ev.ch;
+                    desktop_handle_event(&ev);
+                }
                 break;
             }
             case SDL_TEXTINPUT:

@@ -30,6 +30,12 @@ static void click(int x, int y) {
     e.pressed = 0; desktop_handle_event(&e);
 }
 
+static void key(char ch) {
+    input_event_t e; memset(&e, 0, sizeof(e));
+    e.type = EV_KEY_DOWN; e.ch = ch; e.key = (unsigned char)ch;
+    desktop_handle_event(&e);
+}
+
 static void write_bmp(const char *path, uint32_t *fb, int w, int h) {
     FILE *f = fopen(path, "wb");
     if (!f) { perror("fopen"); exit(1); }
@@ -66,14 +72,21 @@ int main(int argc, char **argv) {
     surface_t screen = { fb, W, H, W };
 
     desktop_init(W, H);
-    if (argc > 2 && strcmp(argv[2], "all") == 0) {
-        /* taskbar buttons live at the bottom; open Files and Settings */
-        click(170, 642);   /* Files    */
-        click(282, 642);   /* Settings */
+    const char *scene = argc > 2 ? argv[2] : "donut";
+    /* taskbar button centers: x = 8 + i*(96+5) + 48, y ~ H-17 */
+    int by = H - 17;
+    if (strcmp(scene, "all") == 0) {
+        click(8 + 1 * 101 + 48, by);   /* Files       */
+        click(8 + 5 * 101 + 48, by);   /* Settings    */
+    } else if (strcmp(scene, "apps") == 0) {
+        click(8 + 4 * 101 + 48, by);   /* Calculator  */
+        click(8 + 2 * 101 + 48, by);   /* Notes       */
+        click(8 + 3 * 101 + 48, by);   /* Python (focused, on top) */
+        key(18);                        /* Ctrl+R: run the Python program */
     }
     /* move cursor somewhere tidy */
     input_event_t mv; memset(&mv, 0, sizeof(mv));
-    mv.type = EV_MOUSE_MOVE; mv.mx = 760; mv.my = 420; desktop_handle_event(&mv);
+    mv.type = EV_MOUSE_MOVE; mv.mx = 880; mv.my = 300; desktop_handle_event(&mv);
 
     for (int i = 0; i < 200; i++) {  /* let the donut spin a while */
         desktop_update(1.0 / 60.0);

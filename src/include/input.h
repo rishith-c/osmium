@@ -24,7 +24,16 @@ enum {
     KEY_DOWN,
     KEY_SHIFT,
     KEY_CTRL,
-    KEY_CAPS
+    KEY_CAPS,
+    KEY_DELETE,
+    KEY_HOME,
+    KEY_END,
+    KEY_F1,
+    KEY_F2,
+    KEY_F3,
+    KEY_F4,
+    KEY_F5,
+    KEY_F6
 };
 
 enum { MOUSE_LEFT = 0, MOUSE_RIGHT = 1, MOUSE_MIDDLE = 2 };

@@ -17,4 +17,12 @@ size_t kstrlen(const char *s);
 int    kstrcmp(const char *a, const char *b);
 char  *kstrcpy(char *dst, const char *src);
 
+/* Heap-duplicate a string (portable: built on kmalloc; works on both targets). */
+static inline char *kstrdup(const char *s) {
+    size_t n = kstrlen(s) + 1;
+    char *d = (char *)kmalloc(n);
+    if (d) kmemcpy(d, s, n);
+    return d;
+}
+
 #endif /* OSMIUM_MEM_H */

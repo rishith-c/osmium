@@ -3,13 +3,14 @@
 
 #include "types.h"
 
-#define VFS_MAX_CHILDREN 12
+#define VFS_MAX_CHILDREN 32
 #define VFS_NAME_MAX     32
 
 typedef struct vnode {
     char  name[VFS_NAME_MAX];
     bool  is_dir;
-    const char *content;            /* file text, NULL for dirs */
+    char *content;                  /* mutable, NUL-terminated; NULL for dirs */
+    int   size;                     /* content length in bytes (files)        */
     struct vnode *parent;
     struct vnode *children[VFS_MAX_CHILDREN];
     int   child_count;
@@ -17,6 +18,13 @@ typedef struct vnode {
 
 void     vfs_init(void);
 vnode_t *vfs_root(void);
-int      vfs_file_size(const vnode_t *n);   /* bytes (content length) */
+int      vfs_file_size(const vnode_t *n);
+
+/* mutation */
+vnode_t *vfs_mkdir(vnode_t *parent, const char *name);
+vnode_t *vfs_create(vnode_t *parent, const char *name);   /* empty file */
+vnode_t *vfs_find(vnode_t *parent, const char *name);
+void     vfs_set_content(vnode_t *file, const char *text);
+void     vfs_remove(vnode_t *node);                       /* unlink + free */
 
 #endif /* OSMIUM_VFS_H */

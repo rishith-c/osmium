@@ -21,7 +21,7 @@ static const char kmap_shift[128] = {
 static volatile input_event_t g_ring[KBD_RING];
 static volatile uint32_t g_head, g_tail;
 
-static int g_shift, g_caps, g_ext;
+static int g_shift, g_caps, g_ext, g_ctrl;
 
 static void push(input_event_t e) {
     uint32_t nt = (g_tail + 1) % KBD_RING;
@@ -35,10 +35,31 @@ static void kbd_irq(struct registers *r) {
     uint8_t sc = inb(0x60);
 
     if (sc == 0xE0) { g_ext = 1; return; }
-    if (g_ext) { g_ext = 0; return; } /* ignore extended keys for now */
+    if (g_ext) {
+        g_ext = 0;
+        if (sc == 0x1D) { g_ctrl = 1; return; }   /* right ctrl down */
+        if (sc == 0x9D) { g_ctrl = 0; return; }   /* right ctrl up   */
+        if (sc & 0x80) return;                     /* extended release */
+        input_event_t e = {0};
+        e.type = EV_KEY_DOWN;
+        switch (sc) {
+        case 0x48: e.key = KEY_UP; break;
+        case 0x50: e.key = KEY_DOWN; break;
+        case 0x4B: e.key = KEY_LEFT; break;
+        case 0x4D: e.key = KEY_RIGHT; break;
+        case 0x53: e.key = KEY_DELETE; break;
+        case 0x47: e.key = KEY_HOME; break;
+        case 0x4F: e.key = KEY_END; break;
+        default: return;
+        }
+        push(e);
+        return;
+    }
 
     if (sc == 0x2A || sc == 0x36) { g_shift = 1; return; }
     if (sc == 0xAA || sc == 0xB6) { g_shift = 0; return; }
+    if (sc == 0x1D) { g_ctrl = 1; return; }      /* left ctrl down */
+    if (sc == 0x9D) { g_ctrl = 0; return; }      /* left ctrl up   */
     if (sc == 0x3A) { g_caps ^= 1; return; }
     if (sc & 0x80) return; /* break code */
 
@@ -49,9 +70,24 @@ static void kbd_irq(struct registers *r) {
     case 0x0E: e.key = KEY_BACKSPACE; break;
     case 0x0F: e.key = KEY_TAB; e.ch = '\t'; break;
     case 0x01: e.key = KEY_ESC; break;
+    case 0x3B: e.key = KEY_F1; break;
+    case 0x3C: e.key = KEY_F2; break;
+    case 0x3D: e.key = KEY_F3; break;
+    case 0x3E: e.key = KEY_F4; break;
+    case 0x3F: e.key = KEY_F5; break;
+    case 0x40: e.key = KEY_F6; break;
     default: {
         char c = g_shift ? kmap_shift[sc] : kmap[sc];
         if (c == 0) return;
+        if (g_ctrl) {
+            char lower = (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+            if (lower >= 'a' && lower <= 'z') {
+                e.ch = (char)(lower - 'a' + 1);  /* Ctrl+A..Z -> 1..26 */
+                e.key = (unsigned char)e.ch;
+                push(e);
+                return;
+            }
+        }
         /* caps lock affects letters only */
         if (((g_caps && !g_shift) || (!g_caps && g_shift)) && c >= 'a' && c <= 'z')
             c = (char)(c - 'a' + 'A');

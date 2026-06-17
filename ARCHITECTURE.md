@@ -61,8 +61,13 @@ osmium/
     │   ├── terminal.c/.h    ← text grid (cols×rows), colored cells, prompt
     │   └── donut.c/.h       ← rotating-torus ASCII renderer
     ├── apps/
-    │   ├── vfs.c/.h         ← in-memory file tree
+    │   ├── vfs.c/.h         ← writable in-memory file tree
     │   ├── filemanager.c/.h ← directory browser window
+    │   ├── editor.c/.h      ← reusable multi-line text-editor widget
+    │   ├── notes.c/.h       ← Notes (editor + save to VFS)
+    │   ├── pylite.c/.h      ← from-scratch Python-subset interpreter
+    │   ├── pyapp.c/.h       ← Python IDE (editor + Run + output pane)
+    │   ├── calculator.c/.h  ← keypad calculator (evaluates via pylite)
     │   └── settings.c/.h    ← bg color, donut speed, clock toggle
     ├── kernel/
     │   ├── klib.c           ← freestanding mem/str + tiny printf-to-serial
@@ -164,7 +169,9 @@ See `README.md` for exact commands.
 
 ## Roadmap (intentional cut lines for a "prototype")
 
-Implemented: boot, framebuffer GUI, kbd+mouse, compositor/WM, terminal+donut,
-file manager, settings, heap. Deliberately omitted (next steps): preemptive
-scheduler & userland processes, a real on-disk filesystem (currently in-memory),
+Implemented: boot, framebuffer GUI, kbd+mouse (incl. arrows/Ctrl/F-keys),
+compositor/WM, terminal+donut, a writable in-memory VFS, a text editor, Notes,
+a Python-subset interpreter (pylite) + Python IDE, a calculator, file manager,
+settings, heap. Deliberately omitted (next steps): preemptive scheduler &
+userland processes, a *persistent* on-disk filesystem (currently RAM-only),
 paging-backed `mmap`, ELF program loading, and a syscall ABI.

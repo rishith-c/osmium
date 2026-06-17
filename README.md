@@ -4,7 +4,8 @@ A small but **genuinely bootable** x86-64 operating-system prototype: it boots
 under QEMU via the Limine bootloader into 64-bit long mode, brings up a
 software-rendered graphical **desktop** with a window manager, **PS/2 keyboard
 and mouse** drivers, and a **terminal that runs a smooth spinning ASCII donut** —
-plus a file manager and a settings app.
+plus a file manager, a **Notes** editor, a **Python** interpreter (written from
+scratch), a **Calculator**, and a settings app.
 
 The same GUI/terminal/app code also builds as a native **SDL2 app** on
 macOS/Linux, so you can see and hack on the desktop instantly without an
@@ -15,6 +16,13 @@ emulator. (That hosted path is also how the renderer is verified — see
 
 > Above: Osmium running on bare metal in QEMU (1280×800 framebuffer). The
 > Terminal window hosts the rotating, z-buffered, light-shaded ASCII torus.
+
+![Python running on bare metal in QEMU](screenshots/python-baremetal.png)
+
+> Above: the from-scratch **Python interpreter** running on bare metal — the
+> editor (top) ran with Ctrl+R and printed a Fibonacci sequence, a list
+> comprehension, and `sum(range(101))` in the output pane. Notes and Calculator
+> are open behind it.
 
 | Desktop + apps (hosted) | Keyboard working (`help` typed in QEMU) |
 |---|---|
@@ -34,8 +42,16 @@ emulator. (That hosted path is also how the renderer is verified — see
 - **Terminal + donut:** a text grid hosting Andy-Sloane-style rotating-torus
   ASCII art with a working command line (`help`, `spin`, `stop`, `faster`,
   `slower`, `clear`, `ver`).
-- **Apps:** a **file manager** over an in-memory VFS (browse dirs, preview text
-  files) and a **settings** app (wallpaper, donut speed, taskbar clock).
+- **Apps:**
+  - **Files** — browse a **writable** in-memory VFS, preview text files.
+  - **Notes** — a multi-line text editor (cursor, arrows, scrolling) that saves
+    to the filesystem with Ctrl+S.
+  - **Python** — a code editor + output pane running **pylite**, a from-scratch
+    Python-subset interpreter; Ctrl+R runs, Ctrl+S saves.
+  - **Calculator** — a mouse-driven keypad that evaluates through the interpreter.
+  - **Settings** — wallpaper, donut speed, taskbar clock.
+- **App shortcuts:** F1–F6 launch/focus Terminal, Files, Notes, Python,
+  Calculator, Settings.
 - **Two build targets** from one codebase: `baremetal` (the real OS) and
   `hosted` (SDL2 demo).
 
@@ -101,8 +117,44 @@ desktop up - entering main loop
   `slower`, `stop`, `spin`.
 - **Files:** click `[..]` to go up, a `[D]` folder to enter it, an `[F]` file to
   preview its contents.
+- **Notes:** type freely (arrows, Home/End, Backspace/Delete all work). Press
+  **Ctrl+S** to save to `/home/user/notes/scratch.txt`.
+- **Python:** edit code in the top pane, press **Ctrl+R** to run it (output
+  appears below), **Ctrl+S** to save to `/home/user/scripts/main.py`.
+- **Calculator:** click the keypad; `=` evaluates the expression.
 - **Settings:** click a background swatch, nudge the donut speed with `−`/`+`,
   toggle the taskbar clock.
+- **Shortcuts:** **F1**=Terminal, **F2**=Files, **F3**=Notes, **F4**=Python,
+  **F5**=Calculator, **F6**=Settings.
+
+## The Python interpreter (pylite)
+
+`src/apps/pylite.c` is a small, self-contained, tree-walking interpreter — a
+real lexer (with significant-indentation `INDENT`/`DEDENT`), recursive-descent
+parser, and evaluator. It runs freestanding using only the kernel allocator (a
+4 MB per-run arena).
+
+**Supported:** `int` / `float` / `str` / `bool` / `None`, lists, list
+comprehensions (`[x*x for x in range(8)]`), variables, `+ - * / % **`,
+comparisons, `and`/`or`/`not`, indexing (incl. negative), `if`/`elif`/`else`,
+`while`, `for ... in`, `break`/`continue`, `def`/`return` (recursion), and the
+builtins `print len range str int float abs sum bool min max`.
+
+**Not supported** (it is *not* CPython): modules/`import`, classes, exceptions,
+closures, dicts, tuples, slices, keyword args, generators, or the standard
+library. Real CPython can't run here because the kernel has no libc or POSIX
+filesystem to host it; pylite gives the "write and run Python in the OS"
+experience without that dependency.
+
+```python
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+print([fib(i) for i in range(10)])   # [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+print("sum 1..100 =", sum(range(101)))
+```
 
 ## How it fits together
 
@@ -129,9 +181,11 @@ both a real kernel and an instantly-runnable demo. Details in
 ## Status / roadmap
 
 Implemented: boot, framebuffer GUI, keyboard + mouse, compositor/WM, terminal +
-donut, file manager, settings, kernel heap. Intentionally **not** implemented
-(natural next steps for a prototype): a preemptive scheduler and userland
-processes, a real on-disk filesystem (the VFS is in-memory), paging-backed
+donut, a writable in-memory filesystem, a text editor, a Python-subset
+interpreter, a calculator, a file manager, settings, and a kernel heap.
+Intentionally **not** implemented (natural next steps for a prototype): a
+preemptive scheduler and userland processes, a **persistent on-disk**
+filesystem (the VFS lives in RAM, so files reset on reboot), paging-backed
 allocation, ELF program loading, and a syscall ABI.
 
 ## License
