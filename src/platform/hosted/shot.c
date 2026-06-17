@@ -136,6 +136,12 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "icons") == 0) {
+        click(542, 62);            /* minimize the boot Terminal to reveal the icons */
+        click(135, 263);           /* click the Calculator desktop icon -> opens it */
+    } else if (strcmp(scene, "analog") == 0) {
+        /* 28 apps: Analog index 26 -> col0,row13 center (90,609) */
+        click(41, 643); click(90, 609);
     } else if (strcmp(scene, "mandel") == 0) {
         /* 27 apps: Mandelbrot index 25 -> col1,row12 center (258,583) */
         click(41, 643); click(258, 583);

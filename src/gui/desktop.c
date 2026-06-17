@@ -31,6 +31,7 @@
 #include "sudoku.h"
 #include "tictactoe.h"
 #include "mandelbrot.h"
+#include "analogclock.h"
 #include "theme.h"
 #include "vfs.h"
 #include "storage.h"
@@ -105,6 +106,7 @@ static const app_entry_t g_apps[] = {
     { "Sudoku",     sudoku_window_create },
     { "TicTacToe",  tictactoe_window_create },
     { "Mandelbrot", mandelbrot_window_create },
+    { "Analog",     analogclock_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
@@ -138,6 +140,21 @@ static void launch_app(int i) {
     int x = 60 + (cascade % 320), y = 50 + (cascade % 240);
     window_t *w = g_apps[i].create(x, y);
     if (w) comp_add(w);
+}
+
+static void launch_by_label(const char *label) {
+    for (int i = 0; i < APP_COUNT; i++)
+        if (kstrcmp(g_apps[i].label, label) == 0) { launch_app(i); return; }
+}
+
+/* clickable shortcuts on the wallpaper */
+static const char *const g_icon_labels[] = {
+    "Terminal", "Files", "Browser", "Notes", "Python", "Calculator", "Paint", "Settings"
+};
+#define ICON_COUNT ((int)ARRAY_LEN(g_icon_labels))
+static void icon_rect(int i, int *x, int *y, int *w, int *h) {
+    int col = i % 2, row = i / 2;
+    *x = 16 + col * 82; *y = 58 + row * 84; *w = 74; *h = 74;
 }
 
 /* ---- taskbar / menu geometry ---- */
@@ -223,7 +240,14 @@ void desktop_handle_event(const input_event_t *ev) {
         }
     }
 
-    comp_handle_event(ev);
+    if (comp_handle_event(ev)) return;
+    /* click fell through to the wallpaper: check desktop icons */
+    if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed) {
+        for (int i = 0; i < ICON_COUNT; i++) {
+            int x, y, w, h; icon_rect(i, &x, &y, &w, &h);
+            if (inrect(ev->mx, ev->my, x, y, w, h)) { launch_by_label(g_icon_labels[i]); return; }
+        }
+    }
 }
 
 void desktop_update(double dt) {
@@ -256,8 +280,25 @@ static void draw_wallpaper(surface_t *fb) {
         gfx_hline(fb, 0, y, g_w, c);
     }
     gfx_text(fb, 14, 12, "Osmium OS " OS_VERSION, rgb(255, 255, 255));
-    gfx_text(fb, 14, 30, "click Apps (or F1-F7) to open apps  -  drag titlebars  -  X to close",
+    gfx_text(fb, 14, 30, "click an icon or Apps (F1-F7)  -  drag titlebars  -  snap to edges  -  X to close",
              rgb(200, 205, 220));
+}
+
+static void draw_icons(surface_t *fb) {
+    static const uint32_t pal[8] = {
+        RGB(60,120,200), RGB(70,160,110), RGB(180,120,60), RGB(150,90,170),
+        RGB(190,80,90), RGB(70,150,180), RGB(120,120,140), RGB(90,110,150),
+    };
+    for (int i = 0; i < ICON_COUNT; i++) {
+        int x, y, w, h; icon_rect(i, &x, &y, &w, &h);
+        int bs = 50, bx = x + (w - bs) / 2, by = y;
+        gfx_fill_rect(fb, bx, by, bs, bs, pal[i % 8]);
+        gfx_rect(fb, bx, by, bs, bs, rgb(255, 255, 255));
+        char letter[2] = { g_icon_labels[i][0], 0 };
+        gfx_text(fb, bx + (bs - FONT_W) / 2, by + (bs - FONT_H) / 2, letter, rgb(255, 255, 255));
+        int lw = (int)kstrlen(g_icon_labels[i]) * FONT_W;
+        gfx_text(fb, x + (w - lw) / 2, by + bs + 2, g_icon_labels[i], rgb(235, 238, 245));
+    }
 }
 
 static void fmt_clock(char *buf) {
@@ -343,6 +384,7 @@ static void draw_cursor(surface_t *fb) {
 
 void desktop_render(surface_t *fb) {
     draw_wallpaper(fb);
+    draw_icons(fb);
     comp_set_workarea(g_w, g_h - TASKBAR_H);   /* maximize stops above the taskbar */
     comp_render(fb);
     draw_taskbar(fb);
