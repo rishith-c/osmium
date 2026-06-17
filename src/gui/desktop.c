@@ -65,6 +65,7 @@ static int    g_filterlen;
 static bool   g_ctx_open;     /* right-click desktop context menu */
 static int    g_ctx_x, g_ctx_y;
 static bool   g_alt_held;     /* for Alt+Tab window switching */
+static bool   g_clock_popup;  /* taskbar clock/calendar popup */
 
 /* transient notifications (toasts) */
 #define MAX_TOASTS 4
@@ -195,6 +196,9 @@ static void taskbtn_rect(int k, int *x, int *y, int *w, int *h) {
     *x = 6 + START_W + 8 + k * (TBW + TBGAP);
     *y = g_h - TASKBAR_H + 4; *w = TBW; *h = TASKBAR_H - 8;
 }
+static void clock_rect(int *x, int *y, int *w, int *h) {   /* clickable clock area */
+    *x = g_w - 170; *y = g_h - TASKBAR_H; *w = 170; *h = TASKBAR_H;
+}
 static bool inrect(int px, int py, int x, int y, int w, int h) {
     return px >= x && py >= y && px < x + w && py < y + h;
 }
@@ -238,6 +242,7 @@ void desktop_init(int screen_w, int screen_h) {
     g_menu_open = false;
     g_ctx_open = false;
     g_alt_held = false;
+    g_clock_popup = false;
 
     g_settings.bg_index = 0;
     g_settings.donut_speed = 1.0;
@@ -290,12 +295,17 @@ void desktop_handle_event(const input_event_t *ev) {
 
     /* right-click anywhere opens the desktop context menu at the cursor */
     if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_RIGHT && ev->pressed) {
-        g_ctx_open = true; g_ctx_x = ev->mx; g_ctx_y = ev->my; g_menu_open = false;
+        g_ctx_open = true; g_ctx_x = ev->mx; g_ctx_y = ev->my; g_menu_open = false; g_clock_popup = false;
         return;
     }
 
     if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed) {
         int x, y, w, h;
+        clock_rect(&x, &y, &w, &h);             /* click the clock -> toggle the popup */
+        if (g_settings.show_clock && inrect(ev->mx, ev->my, x, y, w, h)) {
+            g_clock_popup = !g_clock_popup; g_menu_open = false; g_ctx_open = false; return;
+        }
+        if (g_clock_popup) g_clock_popup = false;   /* any other click dismisses it */
         if (g_ctx_open) {                       /* a context menu is up: it gets the click */
             for (int i = 0; i < CTX_COUNT; i++) {
                 ctx_item_rect(i, &x, &y, &w, &h);
@@ -419,6 +429,61 @@ static void fmt_clock(char *buf) {
         buf[0]='u';buf[1]='p';buf[2]=' ';
         buf[3]=(char)('0'+mm/10);buf[4]=(char)('0'+mm%10);buf[5]=':';
         buf[6]=(char)('0'+ss/10);buf[7]=(char)('0'+ss%10);buf[8]=0;
+    }
+}
+
+/* ---- taskbar clock popup: big time, date, mini month calendar ---- */
+static int cal_days(int y, int m) {
+    static const int d[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0)) return 29;
+    return d[m - 1];
+}
+static int cal_dow(int y, int m, int d) {   /* 0=Sunday (Sakamoto) */
+    static const int t[] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
+    if (m < 3) y -= 1;
+    return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
+}
+static int cp_str(char *b, int o, const char *s) { while (*s) b[o++] = *s++; return o; }
+static int cp_int(char *b, int o, int v) {
+    if (v >= 10) o = cp_int(b, o, v / 10);
+    b[o++] = (char)('0' + v % 10); return o;
+}
+static void draw_clock_popup(surface_t *fb) {
+    if (!g_clock_popup) return;
+    clock_time_t n;
+    if (!clock_now(&n)) return;
+    static const char *wd[] = { "Sunday", "Monday", "Tuesday", "Wednesday",
+                                "Thursday", "Friday", "Saturday" };
+    static const char *mn[] = { "January", "February", "March", "April", "May", "June",
+                                "July", "August", "September", "October", "November", "December" };
+    int pw = 200, ph = 216, px = g_w - pw - 6, py = (g_h - TASKBAR_H) - ph - 4;
+    gfx_fill_rect(fb, px, py, pw, ph, MENU_BG);
+    gfx_rect(fb, px, py, pw, ph, TASKBAR_TOP);
+
+    char tb[12]; int o = 0;
+    o = cp_int(tb, o, 100 + n.hour); o = cp_int(tb, o, 100 + n.min); o = cp_int(tb, o, 100 + n.sec);
+    /* the "1" prefix trick gives leading zeros; drop the three '1's */
+    char tt[10]; tt[0]=tb[1];tt[1]=tb[2];tt[2]=':';tt[3]=tb[4];tt[4]=tb[5];tt[5]=':';tt[6]=tb[7];tt[7]=tb[8];tt[8]=0;
+    gfx_text(fb, px + (pw - 8 * FONT_W) / 2, py + 8, tt, rgb(235, 238, 245));
+
+    char l1[16]; o = cp_str(l1, 0, wd[cal_dow(n.year, n.month, n.day)]); l1[o] = 0;
+    char l2[28]; o = cp_str(l2, 0, mn[n.month - 1]); l2[o++] = ' ';
+    o = cp_int(l2, o, n.day); o = cp_str(l2, o, ", "); o = cp_int(l2, o, n.year); l2[o] = 0;
+    gfx_text(fb, px + (pw - (int)kstrlen(l1) * FONT_W) / 2, py + 10 + FONT_H, l1, rgb(200, 205, 220));
+    gfx_text(fb, px + (pw - (int)kstrlen(l2) * FONT_W) / 2, py + 12 + 2 * FONT_H, l2, rgb(160, 165, 185));
+
+    int gx = px + 8, gy = py + 16 + 3 * FONT_H, cw = (pw - 16) / 7, ch = FONT_H + 4;
+    static const char *hdr[] = { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" };
+    for (int c = 0; c < 7; c++)
+        gfx_text(fb, gx + c * cw + (cw - 2 * FONT_W) / 2, gy, hdr[c], rgb(150, 160, 180));
+    int first = cal_dow(n.year, n.month, 1), dim = cal_days(n.year, n.month);
+    for (int day = 1; day <= dim; day++) {
+        int idx = first + day - 1, col = idx % 7, row = idx / 7;
+        int cx = gx + col * cw, cy = gy + ch + row * ch;
+        char ds[3]; int oo = 0; if (day >= 10) ds[oo++] = (char)('0' + day / 10); ds[oo++] = (char)('0' + day % 10); ds[oo] = 0;
+        if (day == n.day) gfx_fill_rect(fb, cx, cy - 1, cw, FONT_H + 2, theme()->title_focus);
+        gfx_text(fb, cx + (cw - oo * FONT_W) / 2, cy, ds,
+                 day == n.day ? rgb(255, 255, 255) : rgb(220, 224, 235));
     }
 }
 
@@ -553,6 +618,7 @@ void desktop_render(surface_t *fb) {
     comp_set_workarea(g_w, g_h - TASKBAR_H);   /* maximize stops above the taskbar */
     comp_render(fb);
     draw_taskbar(fb);
+    draw_clock_popup(fb);
     draw_menu(fb);
     draw_ctx(fb);
     draw_toasts(fb);
