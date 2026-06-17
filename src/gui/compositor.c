@@ -10,6 +10,8 @@ static int       g_count;
 static int       g_ws;        /* current virtual desktop */
 static window_t *g_drag;
 static int       g_drag_dx, g_drag_dy;
+static window_t *g_resize;                            /* window being corner-resized */
+static int       g_rs_mx, g_rs_my, g_rs_cw, g_rs_ch;  /* cursor + content size at resize start */
 static int       g_screen_w = 4096, g_screen_h = 4096;
 static int       g_work_w = 4096, g_work_h = 4096;
 static int       g_ds_x, g_ds_y, g_ds_cw, g_ds_ch;   /* window rect at drag start */
@@ -20,6 +22,7 @@ void comp_init(void) {
     g_count = 0;
     g_ws = 0;
     g_drag = NULL;
+    g_resize = NULL;
 }
 
 int comp_count(void) { return g_count; }
@@ -49,6 +52,7 @@ void comp_remove(window_t *w) {
     for (int j = i; j < g_count - 1; j++) g_stack[j] = g_stack[j + 1];
     g_count--;
     if (g_drag == w) g_drag = NULL;
+    if (g_resize == w) g_resize = NULL;
     if (g_count) g_stack[g_count - 1]->focused = true;
 }
 
@@ -194,6 +198,15 @@ bool comp_handle_event(const input_event_t *ev) {
                 toggle_maximize(w);
                 return true;
             }
+            if (!w->maximized) {                                 /* bottom-right grip -> resize */
+                int ow = window_outer_w(w), oh = window_outer_h(w);
+                if (point_in(ev->mx, ev->my, w->x + ow - 14, w->y + oh - 14, 14, 14)) {
+                    g_resize = w;
+                    g_rs_mx = ev->mx; g_rs_my = ev->my;
+                    g_rs_cw = w->content_w; g_rs_ch = w->content_h;
+                    return true;
+                }
+            }
             if (!w->maximized && ev->my < w->y + TITLEBAR_H) {   /* titlebar -> drag */
                 g_drag = w;
                 g_drag_dx = ev->mx - w->x;
@@ -206,6 +219,7 @@ bool comp_handle_event(const input_event_t *ev) {
             return true;
         }
         if (ev->button == MOUSE_LEFT && !ev->pressed) {
+            if (g_resize) { g_resize = NULL; return true; }
             if (g_drag) {
                 window_t *d = g_drag; g_drag = NULL;
                 int ww = g_work_w, wh = g_work_h, half = ww / 2, mid = wh / 2;
@@ -238,6 +252,18 @@ bool comp_handle_event(const input_event_t *ev) {
         return false;
 
     case EV_MOUSE_MOVE:
+        if (g_resize) {
+            int nw = g_rs_cw + (ev->mx - g_rs_mx);
+            int nh = g_rs_ch + (ev->my - g_rs_my);
+            int maxw = g_screen_w - g_resize->x - 2 * BORDER;
+            int maxh = g_screen_h - g_resize->y - TITLEBAR_H - BORDER;
+            if (nw > maxw) nw = maxw;
+            if (nh > maxh) nh = maxh;
+            if (nw < 160) nw = 160;
+            if (nh < 100) nh = 100;
+            resize_content(g_resize, nw, nh);
+            return true;
+        }
         if (g_drag) {
             int nx = ev->mx - g_drag_dx;
             int ny = ev->my - g_drag_dy;
@@ -297,6 +323,14 @@ static void draw_frame(surface_t *scr, window_t *w) {
     gfx_rect(scr, xx + 3, yy + 3, ss - 6, ss - 6, rgb(255, 255, 255));
 
     gfx_rect(scr, w->x, w->y, ow, oh, th->win_border);            /* outline */
+
+    if (!w->maximized) {                                          /* resize grip (corner dots) */
+        uint32_t gc = rgb(180, 184, 196);
+        int rx = w->x + ow - 3, ry = w->y + oh - 3;
+        gfx_put(scr, rx, ry, gc);
+        gfx_put(scr, rx, ry - 4, gc); gfx_put(scr, rx - 4, ry, gc);
+        gfx_put(scr, rx, ry - 8, gc); gfx_put(scr, rx - 4, ry - 4, gc); gfx_put(scr, rx - 8, ry, gc);
+    }
 }
 
 void comp_render(surface_t *screen) {
