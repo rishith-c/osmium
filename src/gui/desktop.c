@@ -11,6 +11,9 @@
 #include "pyapp.h"
 #include "calculator.h"
 #include "browser.h"
+#include "clockapp.h"
+#include "sysmon.h"
+#include "paint.h"
 
 #define TASKBAR_H   34
 #define TASKBAR_BG  rgb(24, 26, 34)
@@ -18,10 +21,19 @@
 #define BTN_BG      rgb(44, 48, 62)
 #define BTN_HOVER   rgb(64, 70, 92)
 #define BTN_TEXT    rgb(230, 232, 240)
+#define MENU_BG     rgb(34, 38, 50)
+#define MENU_HOVER  rgb(58, 96, 168)
+
+#define START_W 70
+#define TBW     112    /* open-window button width */
+#define TBGAP   5
+#define MENU_W  168
+#define ITEM_H  26
 
 static int    g_w, g_h;
 static int    g_cursor_x, g_cursor_y;
 static double g_uptime;
+static bool   g_menu_open;
 
 typedef struct {
     const char *label;
@@ -35,20 +47,12 @@ static const app_entry_t g_apps[] = {
     { "Notes",      notes_window_create },
     { "Python",     pyapp_window_create },
     { "Calculator", calculator_window_create },
+    { "Paint",      paint_window_create },
+    { "Clock",      clockapp_window_create },
+    { "System",     sysmon_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
-
-#define BTN_W 96
-#define BTN_GAP 5
-#define BTN_PAD 6
-
-static void button_rect(int i, int *x, int *y, int *w, int *h) {
-    *x = 8 + i * (BTN_W + BTN_GAP);
-    *y = g_h - TASKBAR_H + 4;
-    *w = BTN_W;
-    *h = TASKBAR_H - 8;
-}
 
 static window_t *find_window(const char *title) {
     for (int i = 0; i < comp_count(); i++) {
@@ -62,9 +66,26 @@ static void launch_app(int i) {
     window_t *existing = find_window(g_apps[i].label);
     if (existing) { comp_raise(existing); return; }
     int cascade = comp_count() * 28;
-    int x = 60 + cascade, y = 50 + cascade;
+    int x = 60 + (cascade % 320), y = 50 + (cascade % 240);
     window_t *w = g_apps[i].create(x, y);
     if (w) comp_add(w);
+}
+
+/* ---- taskbar / menu geometry ---- */
+static void start_rect(int *x, int *y, int *w, int *h) {
+    *x = 6; *y = g_h - TASKBAR_H + 4; *w = START_W; *h = TASKBAR_H - 8;
+}
+static void taskbtn_rect(int k, int *x, int *y, int *w, int *h) {
+    *x = 6 + START_W + 8 + k * (TBW + TBGAP);
+    *y = g_h - TASKBAR_H + 4; *w = TBW; *h = TASKBAR_H - 8;
+}
+static int menu_height(void) { return APP_COUNT * ITEM_H + 8; }
+static void menu_item_rect(int i, int *x, int *y, int *w, int *h) {
+    *x = 6; *w = MENU_W; *h = ITEM_H;
+    *y = (g_h - TASKBAR_H) - menu_height() + 4 + i * ITEM_H;
+}
+static bool inrect(int px, int py, int x, int y, int w, int h) {
+    return px >= x && py >= y && px < x + w && py < y + h;
 }
 
 void desktop_init(int screen_w, int screen_h) {
@@ -73,6 +94,7 @@ void desktop_init(int screen_w, int screen_h) {
     g_cursor_x = screen_w / 2;
     g_cursor_y = screen_h / 2;
     g_uptime = 0;
+    g_menu_open = false;
 
     g_settings.bg_index = 0;
     g_settings.donut_speed = 1.0;
@@ -94,17 +116,27 @@ void desktop_handle_event(const input_event_t *ev) {
         return;
     }
 
-    if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed &&
-        ev->my >= g_h - TASKBAR_H) {
-        for (int i = 0; i < APP_COUNT; i++) {
-            int x, y, w, h;
-            button_rect(i, &x, &y, &w, &h);
-            if (ev->mx >= x && ev->mx < x + w && ev->my >= y && ev->my < y + h) {
-                launch_app(i);
-                return;
+    if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed) {
+        int x, y, w, h;
+        start_rect(&x, &y, &w, &h);
+        if (inrect(ev->mx, ev->my, x, y, w, h)) { g_menu_open = !g_menu_open; return; }
+
+        if (g_menu_open) {
+            for (int i = 0; i < APP_COUNT; i++) {
+                menu_item_rect(i, &x, &y, &w, &h);
+                if (inrect(ev->mx, ev->my, x, y, w, h)) { launch_app(i); g_menu_open = false; return; }
             }
+            g_menu_open = false;   /* click-away closes the menu */
+            return;
         }
-        return; /* clicked empty taskbar */
+
+        if (ev->my >= g_h - TASKBAR_H) {       /* open-window buttons */
+            for (int k = 0; k < comp_count(); k++) {
+                taskbtn_rect(k, &x, &y, &w, &h);
+                if (inrect(ev->mx, ev->my, x, y, w, h)) { comp_raise(comp_at(k)); return; }
+            }
+            return;
+        }
     }
 
     comp_handle_event(ev);
@@ -117,18 +149,38 @@ void desktop_update(double dt) {
 
 static void draw_wallpaper(surface_t *fb) {
     uint32_t base = settings_bg_color();
-    /* gentle vertical gradient toward darker at the bottom */
     int top_r = rgb_r(base), top_g = rgb_g(base), top_b = rgb_b(base);
     for (int y = 0; y < g_h; y++) {
-        int f = 100 - (y * 40) / (g_h ? g_h : 1); /* 100% .. 60% */
-        uint32_t c = rgb((uint8_t)(top_r * f / 100),
-                         (uint8_t)(top_g * f / 100),
+        int f = 100 - (y * 40) / (g_h ? g_h : 1);
+        uint32_t c = rgb((uint8_t)(top_r * f / 100), (uint8_t)(top_g * f / 100),
                          (uint8_t)(top_b * f / 100));
         gfx_hline(fb, 0, y, g_w, c);
     }
     gfx_text(fb, 14, 12, "Osmium OS " OS_VERSION, rgb(255, 255, 255));
-    gfx_text(fb, 14, 30, "taskbar or F1-F6 to open apps  -  drag titlebars  -  X to close",
+    gfx_text(fb, 14, 30, "click Apps (or F1-F7) to open apps  -  drag titlebars  -  X to close",
              rgb(200, 205, 220));
+}
+
+static void fmt_clock(char *buf) {
+    clock_time_t now;
+    if (clock_now(&now)) {
+        int v[6] = { now.year, now.month, now.day, now.hour, now.min, now.sec };
+        const char sep[6] = { 0, '-', '-', ' ', ':', ':' };
+        int o = 0;
+        buf[o++] = (char)('0' + (v[0] / 1000) % 10); buf[o++] = (char)('0' + (v[0] / 100) % 10);
+        buf[o++] = (char)('0' + (v[0] / 10) % 10); buf[o++] = (char)('0' + v[0] % 10);
+        for (int i = 1; i < 6; i++) {
+            buf[o++] = sep[i];
+            buf[o++] = (char)('0' + (v[i] / 10) % 10);
+            buf[o++] = (char)('0' + v[i] % 10);
+        }
+        buf[o] = 0;
+    } else {
+        int secs = (int)g_uptime, mm = (secs / 60) % 60, ss = secs % 60;
+        buf[0]='u';buf[1]='p';buf[2]=' ';
+        buf[3]=(char)('0'+mm/10);buf[4]=(char)('0'+mm%10);buf[5]=':';
+        buf[6]=(char)('0'+ss/10);buf[7]=(char)('0'+ss%10);buf[8]=0;
+    }
 }
 
 static void draw_taskbar(surface_t *fb) {
@@ -136,39 +188,45 @@ static void draw_taskbar(surface_t *fb) {
     gfx_fill_rect(fb, 0, ty, g_w, TASKBAR_H, TASKBAR_BG);
     gfx_hline(fb, 0, ty, g_w, TASKBAR_TOP);
 
-    for (int i = 0; i < APP_COUNT; i++) {
-        int x, y, w, h;
-        button_rect(i, &x, &y, &w, &h);
-        bool open = find_window(g_apps[i].label) != NULL;
-        gfx_fill_rect(fb, x, y, w, h, open ? BTN_HOVER : BTN_BG);
+    /* start button with a little hamburger icon */
+    int x, y, w, h;
+    start_rect(&x, &y, &w, &h);
+    gfx_fill_rect(fb, x, y, w, h, g_menu_open ? MENU_HOVER : BTN_BG);
+    gfx_rect(fb, x, y, w, h, TASKBAR_TOP);
+    for (int i = 0; i < 3; i++) gfx_fill_rect(fb, x + 7, y + 6 + i * 5, 12, 2, BTN_TEXT);
+    gfx_text(fb, x + 24, y + (h - FONT_H) / 2, "Apps", BTN_TEXT);
+
+    /* one button per open window */
+    for (int k = 0; k < comp_count(); k++) {
+        window_t *win = comp_at(k);
+        taskbtn_rect(k, &x, &y, &w, &h);
+        if (x + w > g_w - 170) break;       /* don't run under the clock */
+        gfx_fill_rect(fb, x, y, w, h, win->focused ? BTN_HOVER : BTN_BG);
         gfx_rect(fb, x, y, w, h, TASKBAR_TOP);
-        gfx_text(fb, x + 10, y + (h - FONT_H) / 2, g_apps[i].label, BTN_TEXT);
+        gfx_text(fb, x + 8, y + (h - FONT_H) / 2, win->title, BTN_TEXT);
     }
 
     if (g_settings.show_clock) {
-        char buf[24];
-        clock_time_t now;
-        if (clock_now(&now)) {
-            /* YYYY-MM-DD HH:MM:SS */
-            int v[6] = { now.year, now.month, now.day, now.hour, now.min, now.sec };
-            const char sep[6] = { 0, '-', '-', ' ', ':', ':' }; /* before field i */
-            int o = 0;
-            buf[o++] = (char)('0' + (v[0] / 1000) % 10); buf[o++] = (char)('0' + (v[0] / 100) % 10);
-            buf[o++] = (char)('0' + (v[0] / 10) % 10); buf[o++] = (char)('0' + v[0] % 10);
-            for (int i = 1; i < 6; i++) {
-                buf[o++] = sep[i];
-                buf[o++] = (char)('0' + (v[i] / 10) % 10);
-                buf[o++] = (char)('0' + v[i] % 10);
-            }
-            buf[o] = 0;
-        } else {
-            int secs = (int)g_uptime, mm = (secs / 60) % 60, ss = secs % 60;
-            buf[0] = 'u'; buf[1] = 'p'; buf[2] = ' ';
-            buf[3] = (char)('0' + mm / 10); buf[4] = (char)('0' + mm % 10); buf[5] = ':';
-            buf[6] = (char)('0' + ss / 10); buf[7] = (char)('0' + ss % 10); buf[8] = 0;
-        }
+        char buf[24]; fmt_clock(buf);
         gfx_text(fb, g_w - (int)kstrlen(buf) * FONT_W - 10, ty + (TASKBAR_H - FONT_H) / 2,
                  buf, BTN_TEXT);
+    }
+}
+
+static void draw_menu(surface_t *fb) {
+    if (!g_menu_open) return;
+    int mh = menu_height();
+    int my = (g_h - TASKBAR_H) - mh;
+    gfx_fill_rect(fb, 6, my, MENU_W, mh, MENU_BG);
+    gfx_rect(fb, 6, my, MENU_W, mh, TASKBAR_TOP);
+    for (int i = 0; i < APP_COUNT; i++) {
+        int x, y, w, h;
+        menu_item_rect(i, &x, &y, &w, &h);
+        bool hover = inrect(g_cursor_x, g_cursor_y, x, y, w, h);
+        bool open = find_window(g_apps[i].label) != NULL;
+        if (hover) gfx_fill_rect(fb, x, y, w, h, MENU_HOVER);
+        gfx_text(fb, x + 12, y + (h - FONT_H) / 2, g_apps[i].label,
+                 open ? rgb(150, 240, 170) : BTN_TEXT);
     }
 }
 
@@ -187,5 +245,6 @@ void desktop_render(surface_t *fb) {
     draw_wallpaper(fb);
     comp_render(fb);
     draw_taskbar(fb);
+    draw_menu(fb);
     draw_cursor(fb);
 }

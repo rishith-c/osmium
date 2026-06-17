@@ -101,6 +101,12 @@ int main(int argc, char **argv) {
     } else if (strcmp(scene, "browser") == 0) {
         keycode(KEY_F3);   /* Browser (seeds http://example.com) */
         keycode(KEY_ENTER);/* fetch it (real HTTP via host sockets) */
+    } else if (strcmp(scene, "tools") == 0) {
+        /* H=660: start button center y=643; menu item i center y = 375 + i*26 */
+        keycode(KEY_F7);            /* Paint (index 6) */
+        click(41, 643); click(90, 557);   /* Apps -> Clock (index 7)  */
+        click(41, 643); click(90, 583);   /* Apps -> System (index 8) */
+        click(41, 643);             /* leave the Apps menu open for the shot */
     }
     /* move cursor somewhere tidy */
     input_event_t mv; memset(&mv, 0, sizeof(mv));
