@@ -2,6 +2,8 @@
 #include "gfx.h"
 #include "mem.h"
 #include "theme.h"
+#include "vfs.h"
+#include "storage.h"
 
 osmium_settings_t g_settings = { 0, 1.0, true };
 
@@ -31,6 +33,62 @@ static bool hit(const input_event_t *e, int x, int y, int w, int h) {
     return e->mx >= x && e->mx < x + w && e->my >= y && e->my < y + h;
 }
 
+/* ---- persistence: store settings as text in /etc/osmium.conf ---- */
+static int append_kv(char *buf, int o, const char *key, int v) {
+    for (int i = 0; key[i]; i++) buf[o++] = key[i];
+    char t[12]; int n = 0; int x = v;
+    if (x < 0) { buf[o++] = '-'; x = -x; }
+    if (x == 0) t[n++] = '0';
+    while (x) { t[n++] = (char)('0' + x % 10); x /= 10; }
+    while (n) buf[o++] = t[--n];
+    buf[o++] = '\n';
+    return o;
+}
+
+static int conf_get(const char *c, const char *key, int defv) {
+    int kl = (int)kstrlen(key);
+    for (int i = 0; c[i]; i++) {
+        int j = 0;
+        while (j < kl && c[i+j] == key[j]) j++;
+        if (j == kl) {
+            int p = i + kl, sign = 1, v = 0; bool any = false;
+            if (c[p] == '-') { sign = -1; p++; }
+            while (c[p] >= '0' && c[p] <= '9') { v = v*10 + (c[p]-'0'); p++; any = true; }
+            if (any) return v * sign;
+        }
+    }
+    return defv;
+}
+
+static void settings_save_conf(void) {
+    char buf[96];
+    int o = 0;
+    o = append_kv(buf, o, "bg=", g_settings.bg_index);
+    o = append_kv(buf, o, "theme=", g_theme_index);
+    o = append_kv(buf, o, "speed=", (int)(g_settings.donut_speed * 10.0 + 0.5));
+    o = append_kv(buf, o, "clock=", g_settings.show_clock ? 1 : 0);
+    buf[o] = 0;
+    vnode_t *etc = vfs_mkdir(vfs_root(), "etc");
+    vnode_t *f = vfs_create(etc, "osmium.conf");
+    if (f) { vfs_set_content(f, buf); storage_save_vfs(); }
+}
+
+void settings_load_conf(void) {
+    vnode_t *etc = vfs_find(vfs_root(), "etc");
+    if (!etc) return;
+    vnode_t *f = vfs_find(etc, "osmium.conf");
+    if (!f || !f->content) return;
+    const char *c = f->content;
+    int bg = conf_get(c, "bg=", g_settings.bg_index);
+    if (bg >= 0 && bg < SETTINGS_BG_COUNT) g_settings.bg_index = bg;
+    int th = conf_get(c, "theme=", g_theme_index);
+    if (th >= 0 && th < THEME_COUNT) g_theme_index = th;
+    int sp = conf_get(c, "speed=", -1);
+    if (sp > 0) g_settings.donut_speed = sp / 10.0;
+    int ck = conf_get(c, "clock=", -1);
+    if (ck >= 0) g_settings.show_clock = ck ? true : false;
+}
+
 #define TH_Y 282
 static void theme_btn_rect(int i, int *x, int *y, int *w, int *h) {
     *w = 150; *h = 26;
@@ -45,25 +103,25 @@ static void settings_event(window_t *w, const input_event_t *ev) {
 
     for (int i = 0; i < SETTINGS_BG_COUNT; i++) {
         int x = SW_X + i * (SW_W + SW_GAP);
-        if (hit(ev, x, SW_Y, SW_W, SW_H)) { g_settings.bg_index = i; return; }
+        if (hit(ev, x, SW_Y, SW_W, SW_H)) { g_settings.bg_index = i; settings_save_conf(); return; }
     }
     if (hit(ev, SW_X, SP_Y, 40, 28)) {
         g_settings.donut_speed /= 1.3;
         if (g_settings.donut_speed < 0.1) g_settings.donut_speed = 0.1;
-        return;
+        settings_save_conf(); return;
     }
     if (hit(ev, SW_X + 150, SP_Y, 40, 28)) {
         g_settings.donut_speed *= 1.3;
         if (g_settings.donut_speed > 8.0) g_settings.donut_speed = 8.0;
-        return;
+        settings_save_conf(); return;
     }
     if (hit(ev, SW_X, CK_Y, 70, 28)) {
         g_settings.show_clock = !g_settings.show_clock;
-        return;
+        settings_save_conf(); return;
     }
     for (int i = 0; i < THEME_COUNT; i++) {
         int x, y, bw, bh; theme_btn_rect(i, &x, &y, &bw, &bh);
-        if (hit(ev, x, y, bw, bh)) { g_theme_index = i; return; }
+        if (hit(ev, x, y, bw, bh)) { g_theme_index = i; settings_save_conf(); return; }
     }
 }
 

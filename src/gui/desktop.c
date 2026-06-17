@@ -27,6 +27,7 @@
 #include "connect4.h"
 #include "piano.h"
 #include "breakout.h"
+#include "memory.h"
 #include "theme.h"
 #include "vfs.h"
 #include "storage.h"
@@ -80,6 +81,7 @@ static const app_entry_t g_apps[] = {
     { "Connect4",   connect4_window_create },
     { "Piano",      piano_window_create },
     { "Breakout",   breakout_window_create },
+    { "Memory",     memory_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
@@ -109,10 +111,14 @@ static void taskbtn_rect(int k, int *x, int *y, int *w, int *h) {
     *x = 6 + START_W + 8 + k * (TBW + TBGAP);
     *y = g_h - TASKBAR_H + 4; *w = TBW; *h = TASKBAR_H - 8;
 }
-static int menu_height(void) { return APP_COUNT * ITEM_H + 8; }
+/* two-column grid so the app list scales */
+static int menu_rows(void) { return (APP_COUNT + 1) / 2; }
+static int menu_height(void) { return menu_rows() * ITEM_H + 8; }
 static void menu_item_rect(int i, int *x, int *y, int *w, int *h) {
-    *x = 6; *w = MENU_W; *h = ITEM_H;
-    *y = (g_h - TASKBAR_H) - menu_height() + 4 + i * ITEM_H;
+    int col = i % 2, row = i / 2;
+    *w = MENU_W; *h = ITEM_H;
+    *x = 6 + col * MENU_W;
+    *y = (g_h - TASKBAR_H) - menu_height() + 4 + row * ITEM_H;
 }
 static bool inrect(int px, int py, int x, int y, int w, int h) {
     return px >= x && py >= y && px < x + w && py < y + h;
@@ -132,6 +138,7 @@ void desktop_init(int screen_w, int screen_h) {
 
     vfs_init();
     storage_load_vfs();   /* restore saved files from disk (if any) */
+    settings_load_conf(); /* apply persisted theme / wallpaper / etc. */
 
     comp_init();
     launch_app(0); /* Terminal up front: the donut greets you on boot */
@@ -256,8 +263,8 @@ static void draw_menu(surface_t *fb) {
     if (!g_menu_open) return;
     int mh = menu_height();
     int my = (g_h - TASKBAR_H) - mh;
-    gfx_fill_rect(fb, 6, my, MENU_W, mh, MENU_BG);
-    gfx_rect(fb, 6, my, MENU_W, mh, TASKBAR_TOP);
+    gfx_fill_rect(fb, 6, my, MENU_W * 2, mh, MENU_BG);
+    gfx_rect(fb, 6, my, MENU_W * 2, mh, TASKBAR_TOP);
     for (int i = 0; i < APP_COUNT; i++) {
         int x, y, w, h;
         menu_item_rect(i, &x, &y, &w, &h);

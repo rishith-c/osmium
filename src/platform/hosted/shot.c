@@ -127,6 +127,14 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "menu2") == 0) {
+        /* 24 apps, 2-col menu: Memory is index 22 (col0,row11) center (90,609) */
+        click(41, 643); click(90, 609);   /* open Memory */
+        click(41, 643);                    /* reopen the Apps menu (show 2 columns) */
+    } else if (strcmp(scene, "setlight") == 0) {
+        /* open Settings (index 23 -> col1,row11 center (258,609)), click Light theme */
+        click(41, 643); click(258, 609);   /* Settings (opens at ~(88,78)) */
+        click(338, 397);                   /* the "Light" theme button */
     } else if (strcmp(scene, "snd") == 0) {
         /* 23 apps: menu item i center y = 37 + i*26 (H=660) */
         click(41, 643); click(90, 37 + 21 * 26);  /* Breakout (index 21) */

@@ -22,4 +22,7 @@ static inline uint32_t settings_bg_color(void) {
 
 window_t *settings_window_create(int x, int y);
 
+/* load persisted settings (theme/bg/speed/clock) from the VFS into globals */
+void settings_load_conf(void);
+
 #endif /* OSMIUM_SETTINGS_H */
