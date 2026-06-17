@@ -28,6 +28,7 @@
 #include "piano.h"
 #include "breakout.h"
 #include "memory.h"
+#include "sudoku.h"
 #include "theme.h"
 #include "vfs.h"
 #include "storage.h"
@@ -82,6 +83,7 @@ static const app_entry_t g_apps[] = {
     { "Piano",      piano_window_create },
     { "Breakout",   breakout_window_create },
     { "Memory",     memory_window_create },
+    { "Sudoku",     sudoku_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
@@ -289,6 +291,7 @@ static void draw_cursor(surface_t *fb) {
 
 void desktop_render(surface_t *fb) {
     draw_wallpaper(fb);
+    comp_set_workarea(g_w, g_h - TASKBAR_H);   /* maximize stops above the taskbar */
     comp_render(fb);
     draw_taskbar(fb);
     draw_menu(fb);

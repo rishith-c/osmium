@@ -1,6 +1,7 @@
 #include "compositor.h"
 #include "gfx.h"
 #include "theme.h"
+#include "mem.h"
 
 #define CLOSE_BG      rgb(200, 72, 72)   /* close box stays red across themes */
 
@@ -9,6 +10,9 @@ static int       g_count;
 static window_t *g_drag;
 static int       g_drag_dx, g_drag_dy;
 static int       g_screen_w = 4096, g_screen_h = 4096;
+static int       g_work_w = 4096, g_work_h = 4096;
+
+void comp_set_workarea(int w, int h) { g_work_w = w; g_work_h = h; }
 
 void comp_init(void) {
     g_count = 0;
@@ -66,6 +70,38 @@ static void focus_top_visible(void) {
         if (g_stack[i]->visible) { comp_raise(g_stack[i]); return; }
 }
 
+/* maximize box: left of the minimize box */
+static void max_box(const window_t *w, int *mxx, int *mxy, int *mxs) {
+    int mbx, mby, mb; min_box(w, &mbx, &mby, &mb);
+    *mxs = mb; *mxy = mby; *mxx = mbx - mb - 4;
+}
+
+/* reallocate a window's content surface to a new size (drawing clips to bounds,
+ * so apps adapt automatically) */
+static void resize_content(window_t *w, int nw, int nh) {
+    uint32_t *np = (uint32_t *)kmalloc((size_t)nw * nh * 4);
+    if (!np) return;
+    kmemset(np, 0, (size_t)nw * nh * 4);
+    kfree(w->content.pixels);
+    w->content.pixels = np;
+    w->content.width = nw; w->content.height = nh; w->content.pitch = nw;
+    w->content_w = nw; w->content_h = nh;
+}
+
+static void toggle_maximize(window_t *w) {
+    if (!w->maximized) {
+        w->restore_x = w->x; w->restore_y = w->y;
+        w->restore_cw = w->content_w; w->restore_ch = w->content_h;
+        w->x = 0; w->y = 0;
+        resize_content(w, g_work_w - 2 * BORDER, g_work_h - TITLEBAR_H - BORDER);
+        w->maximized = true;
+    } else {
+        resize_content(w, w->restore_cw, w->restore_ch);
+        w->x = w->restore_x; w->y = w->restore_y;
+        w->maximized = false;
+    }
+}
+
 static bool point_in(int px, int py, int x, int y, int w, int h) {
     return px >= x && py >= y && px < x + w && py < y + h;
 }
@@ -114,7 +150,13 @@ bool comp_handle_event(const input_event_t *ev) {
                 focus_top_visible();
                 return true;
             }
-            if (ev->my < w->y + TITLEBAR_H) {   /* titlebar -> drag */
+            int xx, yy, ss;
+            max_box(w, &xx, &yy, &ss);
+            if (point_in(ev->mx, ev->my, xx, yy, ss, ss)) {
+                toggle_maximize(w);
+                return true;
+            }
+            if (!w->maximized && ev->my < w->y + TITLEBAR_H) {   /* titlebar -> drag */
                 g_drag = w;
                 g_drag_dx = ev->mx - w->x;
                 g_drag_dy = ev->my - w->y;
@@ -185,6 +227,11 @@ static void draw_frame(surface_t *scr, window_t *w) {
     min_box(w, &mbx, &mby, &mb);
     gfx_fill_rect(scr, mbx, mby, mb, mb, rgb(92, 112, 142));
     gfx_fill_rect(scr, mbx + 3, mby + mb - 5, mb - 6, 2, rgb(255, 255, 255));
+
+    int xx, yy, ss;                                               /* maximize box */
+    max_box(w, &xx, &yy, &ss);
+    gfx_fill_rect(scr, xx, yy, ss, ss, rgb(92, 112, 142));
+    gfx_rect(scr, xx + 3, yy + 3, ss - 6, ss - 6, rgb(255, 255, 255));
 
     gfx_rect(scr, w->x, w->y, ow, oh, th->win_border);            /* outline */
 }

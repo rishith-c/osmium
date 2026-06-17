@@ -127,6 +127,12 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "max") == 0) {
+        keycode(KEY_F2);            /* Files opens at ~(88,78) */
+        click(500, 90);            /* its maximize button */
+    } else if (strcmp(scene, "sudoku") == 0) {
+        /* 25 apps: Sudoku index 23 -> col1,row11 center (258,583) */
+        click(41, 643); click(258, 583);
     } else if (strcmp(scene, "menu2") == 0) {
         /* 24 apps, 2-col menu: Memory is index 22 (col0,row11) center (90,609) */
         click(41, 643); click(90, 609);   /* open Memory */

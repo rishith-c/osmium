@@ -6,6 +6,7 @@
 #define MAX_WINDOWS 16
 
 void      comp_init(void);
+void      comp_set_workarea(int w, int h);   /* screen minus taskbar (for maximize) */
 bool      comp_add(window_t *w);      /* false if full */
 void      comp_remove(window_t *w);   /* removes; does not destroy */
 void      comp_raise(window_t *w);    /* bring to top + focus */

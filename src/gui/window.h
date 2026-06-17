@@ -15,6 +15,8 @@ typedef struct window {
     const char *title;
     bool     visible;
     bool     focused;
+    bool     maximized;
+    int      restore_x, restore_y, restore_cw, restore_ch;
 
     /* App callbacks (any may be NULL). */
     void (*on_event)(struct window *w, const input_event_t *local);
