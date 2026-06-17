@@ -15,6 +15,9 @@ static int       g_rs_mx, g_rs_my, g_rs_cw, g_rs_ch;  /* cursor + content size a
 static window_t *g_sd_saved[MAX_WINDOWS];             /* windows hidden by "show desktop" */
 static int       g_sd_n;
 static bool      g_sd_active;
+static double    g_time;                              /* accumulated wall time (for double-click) */
+static double    g_last_click_t;
+static window_t *g_last_click_win;
 static int       g_screen_w = 4096, g_screen_h = 4096;
 static int       g_work_w = 4096, g_work_h = 4096;
 static int       g_ds_x, g_ds_y, g_ds_cw, g_ds_ch;   /* window rect at drag start */
@@ -26,6 +29,8 @@ void comp_init(void) {
     g_ws = 0;
     g_drag = NULL;
     g_resize = NULL;
+    g_time = 0;
+    g_last_click_win = NULL;
 }
 
 int comp_count(void) { return g_count; }
@@ -57,6 +62,7 @@ void comp_remove(window_t *w) {
     g_count--;
     if (g_drag == w) g_drag = NULL;
     if (g_resize == w) g_resize = NULL;
+    if (g_last_click_win == w) g_last_click_win = NULL;
     g_sd_active = false; g_sd_n = 0;   /* window set changed: forget show-desktop state */
     if (g_count) g_stack[g_count - 1]->focused = true;
 }
@@ -231,12 +237,20 @@ bool comp_handle_event(const input_event_t *ev) {
                     return true;
                 }
             }
-            if (!w->maximized && ev->my < w->y + TITLEBAR_H) {   /* titlebar -> drag */
-                g_drag = w;
-                g_drag_dx = ev->mx - w->x;
-                g_drag_dy = ev->my - w->y;
-                g_ds_x = w->x; g_ds_y = w->y;
-                g_ds_cw = w->content_w; g_ds_ch = w->content_h;
+            if (ev->my < w->y + TITLEBAR_H) {                    /* titlebar */
+                if (w == g_last_click_win && (g_time - g_last_click_t) < 0.4) {
+                    toggle_maximize(w);          /* double-click -> maximize / restore */
+                    g_last_click_win = NULL;
+                    return true;
+                }
+                g_last_click_win = w; g_last_click_t = g_time;
+                if (!w->maximized) {             /* single click -> start a move-drag */
+                    g_drag = w;
+                    g_drag_dx = ev->mx - w->x;
+                    g_drag_dy = ev->my - w->y;
+                    g_ds_x = w->x; g_ds_y = w->y;
+                    g_ds_cw = w->content_w; g_ds_ch = w->content_h;
+                }
                 return true;
             }
             dispatch_local(w, ev);              /* content */
@@ -312,6 +326,7 @@ bool comp_handle_event(const input_event_t *ev) {
 }
 
 void comp_update(double dt) {
+    g_time += dt;
     for (int i = 0; i < g_count; i++)
         if (g_stack[i]->visible && g_stack[i]->on_update)
             g_stack[i]->on_update(g_stack[i], dt);
