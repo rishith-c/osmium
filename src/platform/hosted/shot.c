@@ -39,6 +39,13 @@ static void click(int x, int y) {
     e.pressed = 0; desktop_handle_event(&e);
 }
 
+static void rclick(int x, int y) {
+    input_event_t e; memset(&e, 0, sizeof(e));
+    e.type = EV_MOUSE_MOVE; e.mx = x; e.my = y; desktop_handle_event(&e);
+    e.type = EV_MOUSE_BUTTON; e.button = MOUSE_RIGHT; e.pressed = 1; desktop_handle_event(&e);
+    e.pressed = 0; desktop_handle_event(&e);
+}
+
 static void key(char ch) {
     input_event_t e; memset(&e, 0, sizeof(e));
     e.type = EV_KEY_DOWN; e.ch = ch; e.key = (unsigned char)ch;
@@ -136,6 +143,12 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "ctx") == 0) {
+        rclick(750, 400);          /* right-click the wallpaper -> context menu */
+    } else if (strcmp(scene, "conv") == 0) {
+        click(41, 643);            /* open the Apps menu */
+        key('c'); key('o'); key('n'); key('v');   /* search "conv" */
+        keycode(KEY_ENTER);        /* Enter launches the top match: Converter */
     } else if (strcmp(scene, "search") == 0) {
         click(41, 643);            /* open the Apps menu (fresh search) */
         key('p'); key('a');        /* type "pa" -> filters to Paint */

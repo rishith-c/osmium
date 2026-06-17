@@ -32,6 +32,7 @@
 #include "tictactoe.h"
 #include "mandelbrot.h"
 #include "analogclock.h"
+#include "converter.h"
 #include "theme.h"
 #include "vfs.h"
 #include "storage.h"
@@ -61,6 +62,8 @@ static double g_idle;     /* seconds since last input (drives the screensaver) *
 static bool   g_menu_open;
 static char   g_filter[32];   /* Start-menu search text */
 static int    g_filterlen;
+static bool   g_ctx_open;     /* right-click desktop context menu */
+static int    g_ctx_x, g_ctx_y;
 
 /* transient notifications (toasts) */
 #define MAX_TOASTS 4
@@ -111,6 +114,7 @@ static const app_entry_t g_apps[] = {
     { "TicTacToe",  tictactoe_window_create },
     { "Mandelbrot", mandelbrot_window_create },
     { "Analog",     analogclock_window_create },
+    { "Converter",  converter_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
@@ -159,6 +163,27 @@ static const char *const g_icon_labels[] = {
 static void icon_rect(int i, int *x, int *y, int *w, int *h) {
     int col = i % 2, row = i / 2;
     *x = 16 + col * 82; *y = 58 + row * 84; *w = 74; *h = 74;
+}
+
+/* right-click desktop context menu (NULL app => start screensaver) */
+static const struct { const char *label; const char *app; } g_ctx_items[] = {
+    { "Terminal", "Terminal" }, { "Files", "Files" }, { "Browser", "Browser" },
+    { "Settings", "Settings" }, { "Start screensaver", 0 },
+};
+#define CTX_COUNT ((int)ARRAY_LEN(g_ctx_items))
+#define CTX_W 156
+#define CTX_ITEM_H 22
+static void ctx_rect(int *x, int *y, int *w, int *h) {
+    *w = CTX_W; *h = CTX_COUNT * CTX_ITEM_H + 6;
+    *x = g_ctx_x; *y = g_ctx_y;
+    if (*x + *w > g_w) *x = g_w - *w - 2;
+    if (*y + *h > g_h - TASKBAR_H) *y = g_h - TASKBAR_H - *h - 2;
+    if (*x < 0) *x = 0;
+    if (*y < 0) *y = 0;
+}
+static void ctx_item_rect(int i, int *x, int *y, int *w, int *h) {
+    int bx, by, bw, bh; ctx_rect(&bx, &by, &bw, &bh);
+    *x = bx + 3; *y = by + 3 + i * CTX_ITEM_H; *w = bw - 6; *h = CTX_ITEM_H;
 }
 
 /* ---- taskbar / menu geometry ---- */
@@ -210,6 +235,7 @@ void desktop_init(int screen_w, int screen_h) {
     g_uptime = 0;
     g_idle = 0;
     g_menu_open = false;
+    g_ctx_open = false;
 
     g_settings.bg_index = 0;
     g_settings.donut_speed = 1.0;
@@ -255,8 +281,25 @@ void desktop_handle_event(const input_event_t *ev) {
         return;
     }
 
+    /* right-click anywhere opens the desktop context menu at the cursor */
+    if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_RIGHT && ev->pressed) {
+        g_ctx_open = true; g_ctx_x = ev->mx; g_ctx_y = ev->my; g_menu_open = false;
+        return;
+    }
+
     if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed) {
         int x, y, w, h;
+        if (g_ctx_open) {                       /* a context menu is up: it gets the click */
+            for (int i = 0; i < CTX_COUNT; i++) {
+                ctx_item_rect(i, &x, &y, &w, &h);
+                if (inrect(ev->mx, ev->my, x, y, w, h)) {
+                    if (g_ctx_items[i].app) launch_by_label(g_ctx_items[i].app);
+                    else g_idle = SAVER_IDLE + 1.0;   /* start the screensaver */
+                    g_ctx_open = false; return;
+                }
+            }
+            g_ctx_open = false; return;         /* click-away closes it */
+        }
         start_rect(&x, &y, &w, &h);
         if (inrect(ev->mx, ev->my, x, y, w, h)) {
             g_menu_open = !g_menu_open;
@@ -434,6 +477,18 @@ static void draw_menu(surface_t *fb) {
     }
 }
 
+static void draw_ctx(surface_t *fb) {
+    if (!g_ctx_open) return;
+    int bx, by, bw, bh; ctx_rect(&bx, &by, &bw, &bh);
+    gfx_fill_rect(fb, bx, by, bw, bh, MENU_BG);
+    gfx_rect(fb, bx, by, bw, bh, TASKBAR_TOP);
+    for (int i = 0; i < CTX_COUNT; i++) {
+        int x, y, w, h; ctx_item_rect(i, &x, &y, &w, &h);
+        if (inrect(g_cursor_x, g_cursor_y, x, y, w, h)) gfx_fill_rect(fb, x, y, w, h, MENU_HOVER);
+        gfx_text(fb, x + 8, y + (h - FONT_H) / 2, g_ctx_items[i].label, BTN_TEXT);
+    }
+}
+
 static void draw_cursor(surface_t *fb) {
     for (int row = 0; row < CURSOR_H; row++) {
         const char *line = cursor_bitmap[row];
@@ -492,6 +547,7 @@ void desktop_render(surface_t *fb) {
     comp_render(fb);
     draw_taskbar(fb);
     draw_menu(fb);
+    draw_ctx(fb);
     draw_toasts(fb);
     draw_cursor(fb);
 }
