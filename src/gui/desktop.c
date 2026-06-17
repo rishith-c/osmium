@@ -33,6 +33,7 @@
 #include "theme.h"
 #include "vfs.h"
 #include "storage.h"
+#include "launcher.h"
 
 #define TASKBAR_H   34
 /* chrome colors come from the active theme (Settings -> Theme) */
@@ -96,6 +97,20 @@ static window_t *find_window(const char *title) {
         if (kstrcmp(w->title, title) == 0) return w;
     }
     return NULL;
+}
+
+/* open a file in the matching app, loaded with that file */
+void open_file(vnode_t *f) {
+    if (!f || f->is_dir) return;
+    int cascade = comp_count() * 28;
+    int x = 70 + (cascade % 300), y = 50 + (cascade % 220);
+    /* extension after the last '.' */
+    const char *ext = "";
+    for (const char *p = f->name; *p; p++) if (*p == '.') ext = p + 1;
+    window_t *w;
+    if (kstrcmp(ext, "py") == 0) w = pyapp_open_file(x, y, f);
+    else                          w = notes_open_file(x, y, f);
+    if (w) comp_add(w);
 }
 
 static void launch_app(int i) {

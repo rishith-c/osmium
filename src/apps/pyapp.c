@@ -128,19 +128,14 @@ static void py_close(window_t *w) {
     kfree(st);
 }
 
-window_t *pyapp_window_create(int x, int y) {
-    vfs_init();
+static window_t *py_make(int x, int y, vnode_t *file) {
     window_t *w = window_create("Python", 600, 460, x, y);
     if (!w) return NULL;
     py_state_t *st = (py_state_t *)kmalloc(sizeof(py_state_t));
     kmemset(st, 0, sizeof(*st));
     editor_init(&st->ed);
-
-    vnode_t *scripts = vfs_mkdir(vfs_mkdir(vfs_mkdir(vfs_root(), "home"), "user"), "scripts");
-    st->file = vfs_create(scripts, "main.py");
-    if (st->file && (!st->file->content || !st->file->content[0]))
-        vfs_set_content(st->file, SEED);
-    editor_set_text(&st->ed, st->file->content);
+    st->file = file;
+    editor_set_text(&st->ed, (file && file->content) ? file->content : "");
 
     w->user = st;
     w->on_event = py_event;
@@ -148,4 +143,16 @@ window_t *pyapp_window_create(int x, int y) {
     w->on_draw = py_draw;
     w->on_close = py_close;
     return w;
+}
+
+window_t *pyapp_window_create(int x, int y) {
+    vfs_init();
+    vnode_t *scripts = vfs_mkdir(vfs_mkdir(vfs_mkdir(vfs_root(), "home"), "user"), "scripts");
+    vnode_t *f = vfs_create(scripts, "main.py");
+    if (f && (!f->content || !f->content[0])) vfs_set_content(f, SEED);
+    return py_make(x, y, f);
+}
+
+window_t *pyapp_open_file(int x, int y, vnode_t *file) {
+    return py_make(x, y, file);
 }

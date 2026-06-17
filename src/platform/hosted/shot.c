@@ -136,6 +136,10 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "open") == 0) {
+        keycode(KEY_F2);            /* Files at ~(88,78); root shows home/etc/about.txt */
+        click(139, 171);           /* select about.txt */
+        click(139, 171);           /* click again -> open in Notes */
     } else if (strcmp(scene, "snap") == 0) {
         keycode(KEY_F2);                /* Files opens at ~(88,78) */
         drag(250, 90, 3, 300);         /* drag titlebar to the left edge -> snap left half */

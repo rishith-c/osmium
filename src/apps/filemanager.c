@@ -1,5 +1,6 @@
 #include "filemanager.h"
 #include "vfs.h"
+#include "launcher.h"
 #include "gfx.h"
 #include "mem.h"
 
@@ -67,7 +68,8 @@ static void fm_event(window_t *w, const input_event_t *ev) {
     } else if (n && n->is_dir) {
         st->cur = n; st->sel = 0; st->preview = NULL;
     } else if (n) {
-        st->preview = n;
+        if (st->preview == n) open_file(n);   /* click an already-selected file -> open it */
+        else st->preview = n;                 /* first click: select + preview */
     }
 }
 
@@ -133,7 +135,8 @@ static void fm_draw(window_t *w) {
             x += FONT_W;
         }
     } else {
-        gfx_text(s, px + 8, HEADER_H + 10, "select a file to preview", rgb(150, 154, 164));
+        gfx_text(s, px + 8, HEADER_H + 10, "click a file to preview;", rgb(150, 154, 164));
+        gfx_text(s, px + 8, HEADER_H + 10 + FONT_H, "click again to open it", rgb(150, 154, 164));
     }
 }
 

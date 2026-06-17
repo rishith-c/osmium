@@ -53,16 +53,13 @@ static void notes_close(window_t *w) {
     kfree(st);
 }
 
-window_t *notes_window_create(int x, int y) {
-    vfs_init();
+static window_t *notes_make(int x, int y, vnode_t *file) {
     window_t *w = window_create("Notes", 520, 360, x, y);
     if (!w) return NULL;
     notes_state_t *st = (notes_state_t *)kmalloc(sizeof(notes_state_t));
     kmemset(st, 0, sizeof(*st));
     editor_init(&st->ed);
-
-    vnode_t *notes = vfs_mkdir(vfs_mkdir(vfs_mkdir(vfs_root(), "home"), "user"), "notes");
-    st->file = vfs_create(notes, "scratch.txt");
+    st->file = file;
     if (st->file && st->file->content && st->file->content[0])
         editor_set_text(&st->ed, st->file->content);
     else
@@ -74,4 +71,14 @@ window_t *notes_window_create(int x, int y) {
     w->on_draw = notes_draw;
     w->on_close = notes_close;
     return w;
+}
+
+window_t *notes_window_create(int x, int y) {
+    vfs_init();
+    vnode_t *notes = vfs_mkdir(vfs_mkdir(vfs_mkdir(vfs_root(), "home"), "user"), "notes");
+    return notes_make(x, y, vfs_create(notes, "scratch.txt"));
+}
+
+window_t *notes_open_file(int x, int y, vnode_t *file) {
+    return notes_make(x, y, file);
 }
