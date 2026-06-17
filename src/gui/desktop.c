@@ -14,6 +14,9 @@
 #include "clockapp.h"
 #include "sysmon.h"
 #include "paint.h"
+#include "minesweeper.h"
+#include "calendar.h"
+#include "game2048.h"
 
 #define TASKBAR_H   34
 #define TASKBAR_BG  rgb(24, 26, 34)
@@ -50,6 +53,9 @@ static const app_entry_t g_apps[] = {
     { "Paint",      paint_window_create },
     { "Clock",      clockapp_window_create },
     { "System",     sysmon_window_create },
+    { "Mines",      minesweeper_window_create },
+    { "Calendar",   calendar_window_create },
+    { "2048",       game2048_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
@@ -133,7 +139,12 @@ void desktop_handle_event(const input_event_t *ev) {
         if (ev->my >= g_h - TASKBAR_H) {       /* open-window buttons */
             for (int k = 0; k < comp_count(); k++) {
                 taskbtn_rect(k, &x, &y, &w, &h);
-                if (inrect(ev->mx, ev->my, x, y, w, h)) { comp_raise(comp_at(k)); return; }
+                if (inrect(ev->mx, ev->my, x, y, w, h)) {
+                    window_t *tw = comp_at(k);
+                    tw->visible = true;        /* restore if minimized */
+                    comp_raise(tw);
+                    return;
+                }
             }
             return;
         }
@@ -203,7 +214,8 @@ static void draw_taskbar(surface_t *fb) {
         if (x + w > g_w - 170) break;       /* don't run under the clock */
         gfx_fill_rect(fb, x, y, w, h, win->focused ? BTN_HOVER : BTN_BG);
         gfx_rect(fb, x, y, w, h, TASKBAR_TOP);
-        gfx_text(fb, x + 8, y + (h - FONT_H) / 2, win->title, BTN_TEXT);
+        gfx_text(fb, x + 8, y + (h - FONT_H) / 2, win->title,
+                 win->visible ? BTN_TEXT : rgb(140, 142, 152));
     }
 
     if (g_settings.show_clock) {

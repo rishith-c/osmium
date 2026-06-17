@@ -107,6 +107,11 @@ int main(int argc, char **argv) {
         click(41, 643); click(90, 557);   /* Apps -> Clock (index 7)  */
         click(41, 643); click(90, 583);   /* Apps -> System (index 8) */
         click(41, 643);             /* leave the Apps menu open for the shot */
+    } else if (strcmp(scene, "games") == 0) {
+        /* 13 apps: menu item i center y = 297 + i*26 (H=660) */
+        click(41, 643); click(90, 297 + 10 * 26);  /* Calendar (index 10) */
+        click(41, 643); click(90, 297 + 11 * 26);  /* 2048     (index 11) */
+        click(41, 643); click(90, 297 +  9 * 26);  /* Mines    (index 9)  */
     }
     /* move cursor somewhere tidy */
     input_event_t mv; memset(&mv, 0, sizeof(mv));

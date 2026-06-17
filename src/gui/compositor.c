@@ -57,6 +57,18 @@ static int close_box(const window_t *w, int *cbx, int *cby, int *cb) {
     return side;
 }
 
+/* minimize box: just left of the close box */
+static void min_box(const window_t *w, int *mbx, int *mby, int *mb) {
+    int cbx, cby, cb;
+    int side = close_box(w, &cbx, &cby, &cb);
+    *mb = side; *mby = cby; *mbx = cbx - side - 4;
+}
+
+static void focus_top_visible(void) {
+    for (int i = g_count - 1; i >= 0; i--)
+        if (g_stack[i]->visible) { comp_raise(g_stack[i]); return; }
+}
+
 static bool point_in(int px, int py, int x, int y, int w, int h) {
     return px >= x && py >= y && px < x + w && py < y + h;
 }
@@ -96,6 +108,13 @@ bool comp_handle_event(const input_event_t *ev) {
             close_box(w, &cbx, &cby, &cb);
             if (point_in(ev->mx, ev->my, cbx, cby, cb, cb)) {
                 close_window(w);
+                return true;
+            }
+            int mbx, mby, mb;
+            min_box(w, &mbx, &mby, &mb);
+            if (point_in(ev->mx, ev->my, mbx, mby, mb, mb)) {
+                w->visible = false;             /* minimize; taskbar restores it */
+                focus_top_visible();
                 return true;
             }
             if (ev->my < w->y + TITLEBAR_H) {   /* titlebar -> drag */
@@ -163,6 +182,12 @@ static void draw_frame(surface_t *scr, window_t *w) {
         gfx_put(scr, cbx + k, cby + k, rgb(255, 255, 255));
         gfx_put(scr, cbx + cb - 1 - k, cby + k, rgb(255, 255, 255));
     }
+
+    int mbx, mby, mb;
+    min_box(w, &mbx, &mby, &mb);
+    gfx_fill_rect(scr, mbx, mby, mb, mb, rgb(92, 112, 142));
+    gfx_fill_rect(scr, mbx + 3, mby + mb - 5, mb - 6, 2, rgb(255, 255, 255));
+
     gfx_rect(scr, w->x, w->y, ow, oh, WIN_BORDER);                 /* outline */
 }
 
