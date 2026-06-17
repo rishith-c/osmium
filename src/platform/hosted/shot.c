@@ -112,6 +112,17 @@ int main(int argc, char **argv) {
         click(41, 643); click(90, 297 + 10 * 26);  /* Calendar (index 10) */
         click(41, 643); click(90, 297 + 11 * 26);  /* 2048     (index 11) */
         click(41, 643); click(90, 297 +  9 * 26);  /* Mines    (index 9)  */
+    } else if (strcmp(scene, "games2") == 0) {
+        /* 16 apps: menu item i center y = 219 + i*26 (H=660) */
+        click(41, 643); click(90, 219 + 14 * 26);  /* Life   (index 14) */
+        click(41, 643); click(90, 219 + 12 * 26);  /* Snake  (index 12) */
+        click(41, 643); click(90, 219 + 13 * 26);  /* Tetris (index 13) */
+    } else if (strcmp(scene, "clip") == 0) {
+        keycode(KEY_F4);            /* Notes (seed: "My notes\n--------\n\n") */
+        key(3);                     /* Ctrl+C: copy line 0 "My notes" */
+        keycode(KEY_DOWN); keycode(KEY_DOWN); keycode(KEY_DOWN);
+        key(22);                    /* Ctrl+V: paste it on the empty line */
+        key(22);                    /* paste again to make it obvious */
     }
     /* move cursor somewhere tidy */
     input_event_t mv; memset(&mv, 0, sizeof(mv));

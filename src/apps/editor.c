@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "gfx.h"
 #include "mem.h"
+#include "clipboard.h"
 
 #define LINE_MIN 16
 
@@ -163,6 +164,23 @@ void editor_key(editor_t *ed, const input_event_t *ev) {
     case KEY_HOME: ed->cx = 0; break;
     case KEY_END: ed->cx = slen(ed->lines[ed->cy]); break;
     case KEY_TAB: for (int i = 0; i < 4; i++) insert_char(ed, ' '); break;
+    case 3:  /* Ctrl+C: copy current line */
+        clipboard_set(ed->lines[ed->cy], slen(ed->lines[ed->cy]));
+        break;
+    case 24: /* Ctrl+X: cut current line */
+        clipboard_set(ed->lines[ed->cy], slen(ed->lines[ed->cy]));
+        if (ed->nlines > 1) { delete_line(ed, ed->cy); if (ed->cy >= ed->nlines) ed->cy = ed->nlines - 1; }
+        else ed->lines[0][0] = 0;
+        ed->cx = 0;
+        break;
+    case 22: { /* Ctrl+V: paste clipboard at cursor */
+        const char *c = clipboard_get();
+        for (int i = 0; c[i]; i++) {
+            if (c[i] == '\n') split_line(ed);
+            else insert_char(ed, c[i]);
+        }
+        break;
+    }
     default:
         if (ev->ch >= 32 && ev->ch < 127) insert_char(ed, ev->ch);
         break;

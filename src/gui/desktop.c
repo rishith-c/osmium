@@ -17,6 +17,9 @@
 #include "minesweeper.h"
 #include "calendar.h"
 #include "game2048.h"
+#include "snake.h"
+#include "tetris.h"
+#include "life.h"
 
 #define TASKBAR_H   34
 #define TASKBAR_BG  rgb(24, 26, 34)
@@ -56,6 +59,9 @@ static const app_entry_t g_apps[] = {
     { "Mines",      minesweeper_window_create },
     { "Calendar",   calendar_window_create },
     { "2048",       game2048_window_create },
+    { "Snake",      snake_window_create },
+    { "Tetris",     tetris_window_create },
+    { "Life",       life_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
