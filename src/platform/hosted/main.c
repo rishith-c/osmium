@@ -39,6 +39,7 @@ static int map_key(SDL_Keycode k) {
     case SDLK_RETURN: case SDLK_KP_ENTER: return KEY_ENTER;
     case SDLK_BACKSPACE: return KEY_BACKSPACE;
     case SDLK_TAB: return KEY_TAB;
+    case SDLK_LALT: case SDLK_RALT: return KEY_ALT;
     case SDLK_ESCAPE: return KEY_ESC;
     case SDLK_LEFT: return KEY_LEFT;
     case SDLK_RIGHT: return KEY_RIGHT;
@@ -115,6 +116,11 @@ int main(int argc, char **argv) {
                     ev.key = ev.ch;
                     desktop_handle_event(&ev);
                 }
+                break;
+            }
+            case SDL_KEYUP: {                 /* needed so Alt releases (Alt+Tab) */
+                int k = map_key(e.key.keysym.sym);
+                if (k == KEY_ALT) { ev.type = EV_KEY_UP; ev.key = KEY_ALT; desktop_handle_event(&ev); }
                 break;
             }
             case SDL_TEXTINPUT:

@@ -64,6 +64,7 @@ static char   g_filter[32];   /* Start-menu search text */
 static int    g_filterlen;
 static bool   g_ctx_open;     /* right-click desktop context menu */
 static int    g_ctx_x, g_ctx_y;
+static bool   g_alt_held;     /* for Alt+Tab window switching */
 
 /* transient notifications (toasts) */
 #define MAX_TOASTS 4
@@ -236,6 +237,7 @@ void desktop_init(int screen_w, int screen_h) {
     g_idle = 0;
     g_menu_open = false;
     g_ctx_open = false;
+    g_alt_held = false;
 
     g_settings.bg_index = 0;
     g_settings.donut_speed = 1.0;
@@ -259,6 +261,11 @@ void desktop_handle_event(const input_event_t *ev) {
         g_cursor_y = ev->my;
     }
     if (was_saver) return;               /* the waking event only dismisses the saver */
+
+    /* Alt+Tab cycles window focus */
+    if (ev->type == EV_KEY_DOWN && ev->key == KEY_ALT) { g_alt_held = true; return; }
+    if (ev->type == EV_KEY_UP   && ev->key == KEY_ALT) { g_alt_held = false; return; }
+    if (ev->type == EV_KEY_DOWN && ev->key == KEY_TAB && g_alt_held) { comp_cycle_focus(); return; }
 
     if (ev->type == EV_KEY_DOWN && ev->key >= KEY_F1 && ev->key <= KEY_F7) {
         int idx = ev->key - KEY_F1;

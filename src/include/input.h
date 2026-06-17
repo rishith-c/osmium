@@ -24,6 +24,7 @@ enum {
     KEY_DOWN,
     KEY_SHIFT,
     KEY_CTRL,
+    KEY_ALT,
     KEY_CAPS,
     KEY_DELETE,
     KEY_HOME,

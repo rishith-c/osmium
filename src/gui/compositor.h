@@ -10,6 +10,7 @@ void      comp_set_workarea(int w, int h);   /* screen minus taskbar (for maximi
 bool      comp_add(window_t *w);      /* false if full */
 void      comp_remove(window_t *w);   /* removes; does not destroy */
 void      comp_raise(window_t *w);    /* bring to top + focus */
+void      comp_cycle_focus(void);     /* Alt+Tab: round-robin window focus */
 window_t *comp_focused(void);
 int       comp_count(void);
 window_t *comp_at(int index);         /* bottom (0) .. top */

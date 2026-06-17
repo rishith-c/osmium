@@ -58,6 +58,13 @@ static void keycode(int k) {
     desktop_handle_event(&e);
 }
 
+static void alt_tab(void) {
+    input_event_t e; memset(&e, 0, sizeof(e));
+    e.type = EV_KEY_DOWN; e.key = KEY_ALT; desktop_handle_event(&e);
+    e.type = EV_KEY_DOWN; e.key = KEY_TAB; desktop_handle_event(&e);
+    e.type = EV_KEY_UP;   e.key = KEY_ALT; desktop_handle_event(&e);
+}
+
 static void drag(int x1, int y1, int x2, int y2) {
     input_event_t e; memset(&e, 0, sizeof(e));
     e.type = EV_MOUSE_MOVE; e.mx = x1; e.my = y1; desktop_handle_event(&e);
@@ -143,6 +150,9 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "alttab") == 0) {
+        keycode(KEY_F2);           /* open Files (now focused, on top of Terminal) */
+        alt_tab();                 /* cycle focus -> Terminal comes back to front */
     } else if (strcmp(scene, "ctx") == 0) {
         rclick(750, 400);          /* right-click the wallpaper -> context menu */
     } else if (strcmp(scene, "conv") == 0) {

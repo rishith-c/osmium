@@ -51,6 +51,12 @@ void comp_raise(window_t *w) {
     for (int k = 0; k < g_count; k++) g_stack[k]->focused = (g_stack[k] == w);
 }
 
+/* Alt+Tab: bring the bottom-most visible window to the top (round-robins). */
+void comp_cycle_focus(void) {
+    for (int i = 0; i < g_count; i++)
+        if (g_stack[i]->visible) { comp_raise(g_stack[i]); return; }
+}
+
 static int close_box(const window_t *w, int *cbx, int *cby, int *cb) {
     int side = TITLEBAR_H - 10;
     *cb = side;

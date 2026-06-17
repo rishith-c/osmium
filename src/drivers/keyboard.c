@@ -60,6 +60,8 @@ static void kbd_irq(struct registers *r) {
     if (sc == 0xAA || sc == 0xB6) { g_shift = 0; return; }
     if (sc == 0x1D) { g_ctrl = 1; return; }      /* left ctrl down */
     if (sc == 0x9D) { g_ctrl = 0; return; }      /* left ctrl up   */
+    if (sc == 0x38) { input_event_t e = {0}; e.type = EV_KEY_DOWN; e.key = KEY_ALT; push(e); return; }
+    if (sc == 0xB8) { input_event_t e = {0}; e.type = EV_KEY_UP;   e.key = KEY_ALT; push(e); return; }
     if (sc == 0x3A) { g_caps ^= 1; return; }
     if (sc & 0x80) return; /* break code */
 
