@@ -5,7 +5,9 @@ under QEMU via the Limine bootloader into 64-bit long mode, brings up a
 software-rendered graphical **desktop** with a window manager, **PS/2 keyboard
 and mouse** drivers, and a **terminal that runs a smooth spinning ASCII donut** —
 plus a file manager, a **Notes** editor, a **Python** interpreter (written from
-scratch), a **Calculator**, and a settings app.
+scratch), a **Calculator**, a **web Browser** backed by a **from-scratch TCP/IP
+network stack** (real `http://` over QEMU's NAT), a real-time clock, and a
+settings app.
 
 The same GUI/terminal/app code also builds as a native **SDL2 app** on
 macOS/Linux, so you can see and hack on the desktop instantly without an
@@ -16,6 +18,13 @@ emulator. (That hosted path is also how the renderer is verified — see
 
 > Above: Osmium running on bare metal in QEMU (1280×800 framebuffer). The
 > Terminal window hosts the rotating, z-buffered, light-shaded ASCII torus.
+
+![Browser fetching example.com on bare metal in QEMU](screenshots/browser-baremetal.png)
+
+> Above: the **Browser** running on bare metal in QEMU, showing `HTTP 200` and
+> the live text of `http://example.com` — fetched through Osmium's own
+> e1000 → ARP → IP → UDP → DHCP → DNS → TCP → HTTP stack. The taskbar shows the
+> real wall-clock time from the hardware RTC.
 
 ![Python running on bare metal in QEMU](screenshots/python-baremetal.png)
 
@@ -49,9 +58,16 @@ emulator. (That hosted path is also how the renderer is verified — see
   - **Python** — a code editor + output pane running **pylite**, a from-scratch
     Python-subset interpreter; Ctrl+R runs, Ctrl+S saves.
   - **Calculator** — a mouse-driven keypad that evaluates through the interpreter.
+  - **Browser** — address bar, back/reload, history, and an HTML-to-text
+    renderer over a real network stack (see below).
   - **Settings** — wallpaper, donut speed, taskbar clock.
-- **App shortcuts:** F1–F6 launch/focus Terminal, Files, Notes, Python,
-  Calculator, Settings.
+- **Networking (bare metal):** PCI enumeration → Intel **e1000** NIC driver →
+  **ARP / IPv4 / UDP / DHCP / DNS / TCP / HTTP**, all from scratch. The OS gets
+  a DHCP lease, resolves names, and fetches `http://` pages through QEMU's
+  user-mode NAT. (HTTP only — there is no TLS, so `https://` won't load.)
+- **Real-time clock** from the CMOS RTC, shown live in the taskbar.
+- **App shortcuts:** F1–F7 launch/focus Terminal, Files, Browser, Notes,
+  Python, Calculator, Settings.
 - **Two build targets** from one codebase: `baremetal` (the real OS) and
   `hosted` (SDL2 demo).
 
@@ -122,10 +138,37 @@ desktop up - entering main loop
 - **Python:** edit code in the top pane, press **Ctrl+R** to run it (output
   appears below), **Ctrl+S** to save to `/home/user/scripts/main.py`.
 - **Calculator:** click the keypad; `=` evaluates the expression.
+- **Browser:** type an `http://` URL and press Enter (it starts on
+  `http://example.com`); `<` goes back, `R` reloads, Up/Down scroll.
 - **Settings:** click a background swatch, nudge the donut speed with `−`/`+`,
   toggle the taskbar clock.
-- **Shortcuts:** **F1**=Terminal, **F2**=Files, **F3**=Notes, **F4**=Python,
-  **F5**=Calculator, **F6**=Settings.
+- **Shortcuts:** **F1**=Terminal, **F2**=Files, **F3**=Browser, **F4**=Notes,
+  **F5**=Python, **F6**=Calculator, **F7**=Settings.
+
+## Networking
+
+Real internet access, built from the wire up. On **bare metal** the stack is:
+
+```
+PCI scan → Intel 82540EM (e1000) MMIO driver (polled RX/TX rings)
+        → Ethernet → ARP → IPv4 → UDP → DHCP (lease) + DNS (resolve)
+        → minimal TCP (handshake/ACK/FIN) → HTTP/1.0 GET
+```
+
+`make run` wires QEMU's user-mode networking (`-netdev user -device e1000`),
+which NATs the guest to your host's real internet. At boot the OS gets a DHCP
+lease (`10.0.2.15`), and the serial log shows a connectivity self-test:
+
+```
+net: ip 10.0.2.15   gw 10.0.2.2   dns 10.0.2.3
+net: ready
+net: GET http://example.com -> HTTP 200, 559 bytes
+```
+
+The **hosted** build implements the same `net.h` interface with the host's BSD
+sockets, so the Browser fetches live sites there too. **HTTP only** on both:
+there's no TLS stack, so `https://` URLs report an error. Good plain-HTTP test
+sites: `http://example.com`, `http://neverssl.com`, `http://info.cern.ch`.
 
 ## The Python interpreter (pylite)
 
@@ -182,11 +225,12 @@ both a real kernel and an instantly-runnable demo. Details in
 
 Implemented: boot, framebuffer GUI, keyboard + mouse, compositor/WM, terminal +
 donut, a writable in-memory filesystem, a text editor, a Python-subset
-interpreter, a calculator, a file manager, settings, and a kernel heap.
+interpreter, a calculator, a real TCP/IP stack + web browser, a real-time clock,
+a file manager, settings, and a kernel heap.
 Intentionally **not** implemented (natural next steps for a prototype): a
 preemptive scheduler and userland processes, a **persistent on-disk**
-filesystem (the VFS lives in RAM, so files reset on reboot), paging-backed
-allocation, ELF program loading, and a syscall ABI.
+filesystem (the VFS lives in RAM, so files reset on reboot), **TLS/HTTPS**,
+paging-backed allocation, ELF program loading, and a syscall ABI.
 
 ## License
 

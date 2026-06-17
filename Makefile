@@ -16,19 +16,21 @@ CC          := clang
 LD          := ld.lld
 
 INCLUDES := -Isrc/include -Isrc/gui -Isrc/terminal -Isrc/apps -Isrc/drivers \
-            -Isrc/kernel -I$(LIMINE_DIR)
+            -Isrc/kernel -Isrc/net -I$(LIMINE_DIR)
 
 # Platform-independent core (shared by both targets).
 CORE_SRC := src/gui/gfx.c src/gui/window.c src/gui/compositor.c src/gui/desktop.c \
             src/terminal/terminal.c src/terminal/donut.c \
             src/apps/vfs.c src/apps/filemanager.c src/apps/settings.c \
             src/apps/editor.c src/apps/pylite.c src/apps/notes.c \
-            src/apps/pyapp.c src/apps/calculator.c
+            src/apps/pyapp.c src/apps/calculator.c src/apps/browser.c
 
 # Kernel-only sources.
 KSRC := src/platform/baremetal/boot.c src/kernel/klib.c src/kernel/kheap.c \
         src/kernel/gdt.c src/kernel/idt.c src/kernel/pic.c src/kernel/pit.c \
-        src/drivers/serial.c src/drivers/keyboard.c src/drivers/mouse.c
+        src/kernel/pci.c src/kernel/vmm.c src/drivers/serial.c \
+        src/drivers/keyboard.c src/drivers/mouse.c src/drivers/rtc.c \
+        src/drivers/e1000.c src/net/netstack.c
 KASM := src/kernel/isr_stubs.S
 
 KOBJ := $(addprefix $(BUILD)/, $(CORE_SRC:.c=.o) $(KSRC:.c=.o) $(KASM:.S=.o))
@@ -88,13 +90,17 @@ $(ISO): $(KERNEL) limine.conf $(LIMINE_DIR)/limine
 	  $(BUILD)/iso_root -o $(ISO)
 	$(LIMINE_DIR)/limine bios-install $(ISO)
 
+QEMU_FLAGS := -M q35 -m 512M -cdrom $(ISO) -boot d -serial stdio \
+              -rtc base=localtime \
+              -netdev user,id=n0 -device e1000,netdev=n0
+
 run: $(ISO)
-	qemu-system-x86_64 -M q35 -m 512M -cdrom $(ISO) -boot d -serial stdio
+	qemu-system-x86_64 $(QEMU_FLAGS)
 
 # ---------------- hosted ----------------
 hosted: $(HOSTED)
 
-$(HOSTED): $(CORE_SRC) src/platform/hosted/main.c
+$(HOSTED): $(CORE_SRC) src/platform/hosted/main.c src/platform/hosted/net_hosted.c
 	@mkdir -p $(BUILD)
 	$(CC) $(HCFLAGS) `pkg-config --cflags sdl2` $^ `pkg-config --libs sdl2` -o $@
 
@@ -104,7 +110,7 @@ run-hosted: hosted
 shot: $(SHOT)
 	./$(SHOT) $(BUILD)/osmium.bmp
 
-$(SHOT): $(CORE_SRC) src/platform/hosted/shot.c
+$(SHOT): $(CORE_SRC) src/platform/hosted/shot.c src/platform/hosted/net_hosted.c
 	@mkdir -p $(BUILD)
 	$(CC) $(HCFLAGS) $^ -o $@
 

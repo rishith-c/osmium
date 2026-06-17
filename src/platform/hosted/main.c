@@ -6,10 +6,12 @@
 #include <SDL2/SDL.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "desktop.h"
 #include "input.h"
 #include "surface.h"
+#include "clock.h"
 
 /* --- libc shim implementing the mem.h contract the core relies on --- */
 void *kmalloc(size_t n) { return malloc(n); }
@@ -19,6 +21,15 @@ void *kmemcpy(void *d, const void *s, size_t n) { return memcpy(d, s, n); }
 size_t kstrlen(const char *s) { return strlen(s); }
 int    kstrcmp(const char *a, const char *b) { return strcmp(a, b); }
 char  *kstrcpy(char *d, const char *s) { return strcpy(d, s); }
+
+int clock_now(clock_time_t *t) {
+    time_t now = time(NULL);
+    struct tm lt;
+    localtime_r(&now, &lt);
+    t->year = lt.tm_year + 1900; t->month = lt.tm_mon + 1; t->day = lt.tm_mday;
+    t->hour = lt.tm_hour; t->min = lt.tm_min; t->sec = lt.tm_sec;
+    return 1;
+}
 
 #define SCREEN_W 1024
 #define SCREEN_H 660
@@ -42,6 +53,7 @@ static int map_key(SDL_Keycode k) {
     case SDLK_F4: return KEY_F4;
     case SDLK_F5: return KEY_F5;
     case SDLK_F6: return KEY_F6;
+    case SDLK_F7: return KEY_F7;
     default: return 0;
     }
 }

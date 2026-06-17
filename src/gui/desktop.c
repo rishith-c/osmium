@@ -2,6 +2,7 @@
 #include "gfx.h"
 #include "compositor.h"
 #include "cursor.h"
+#include "clock.h"
 #include "mem.h"
 #include "terminal.h"
 #include "filemanager.h"
@@ -9,6 +10,7 @@
 #include "notes.h"
 #include "pyapp.h"
 #include "calculator.h"
+#include "browser.h"
 
 #define TASKBAR_H   34
 #define TASKBAR_BG  rgb(24, 26, 34)
@@ -29,6 +31,7 @@ typedef struct {
 static const app_entry_t g_apps[] = {
     { "Terminal",   terminal_window_create },
     { "Files",      filemanager_window_create },
+    { "Browser",    browser_window_create },
     { "Notes",      notes_window_create },
     { "Python",     pyapp_window_create },
     { "Calculator", calculator_window_create },
@@ -85,7 +88,7 @@ void desktop_handle_event(const input_event_t *ev) {
         g_cursor_y = ev->my;
     }
 
-    if (ev->type == EV_KEY_DOWN && ev->key >= KEY_F1 && ev->key <= KEY_F6) {
+    if (ev->type == EV_KEY_DOWN && ev->key >= KEY_F1 && ev->key <= KEY_F7) {
         int idx = ev->key - KEY_F1;
         if (idx < APP_COUNT) launch_app(idx);
         return;
@@ -143,15 +146,29 @@ static void draw_taskbar(surface_t *fb) {
     }
 
     if (g_settings.show_clock) {
-        int secs = (int)g_uptime;
-        char buf[16];
-        int mm = (secs / 60) % 60, ss = secs % 60;
-        buf[0] = 'u'; buf[1] = 'p'; buf[2] = ' ';
-        buf[3] = (char)('0' + mm / 10); buf[4] = (char)('0' + mm % 10);
-        buf[5] = ':';
-        buf[6] = (char)('0' + ss / 10); buf[7] = (char)('0' + ss % 10);
-        buf[8] = 0;
-        gfx_text(fb, g_w - 78, ty + (TASKBAR_H - FONT_H) / 2, buf, BTN_TEXT);
+        char buf[24];
+        clock_time_t now;
+        if (clock_now(&now)) {
+            /* YYYY-MM-DD HH:MM:SS */
+            int v[6] = { now.year, now.month, now.day, now.hour, now.min, now.sec };
+            const char sep[6] = { 0, '-', '-', ' ', ':', ':' }; /* before field i */
+            int o = 0;
+            buf[o++] = (char)('0' + (v[0] / 1000) % 10); buf[o++] = (char)('0' + (v[0] / 100) % 10);
+            buf[o++] = (char)('0' + (v[0] / 10) % 10); buf[o++] = (char)('0' + v[0] % 10);
+            for (int i = 1; i < 6; i++) {
+                buf[o++] = sep[i];
+                buf[o++] = (char)('0' + (v[i] / 10) % 10);
+                buf[o++] = (char)('0' + v[i] % 10);
+            }
+            buf[o] = 0;
+        } else {
+            int secs = (int)g_uptime, mm = (secs / 60) % 60, ss = secs % 60;
+            buf[0] = 'u'; buf[1] = 'p'; buf[2] = ' ';
+            buf[3] = (char)('0' + mm / 10); buf[4] = (char)('0' + mm % 10); buf[5] = ':';
+            buf[6] = (char)('0' + ss / 10); buf[7] = (char)('0' + ss % 10); buf[8] = 0;
+        }
+        gfx_text(fb, g_w - (int)kstrlen(buf) * FONT_W - 10, ty + (TASKBAR_H - FONT_H) / 2,
+                 buf, BTN_TEXT);
     }
 }
 

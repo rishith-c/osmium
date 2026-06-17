@@ -33,7 +33,8 @@ enum {
     KEY_F3,
     KEY_F4,
     KEY_F5,
-    KEY_F6
+    KEY_F6,
+    KEY_F7
 };
 
 enum { MOUSE_LEFT = 0, MOUSE_RIGHT = 1, MOUSE_MIDDLE = 2 };

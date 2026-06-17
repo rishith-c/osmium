@@ -68,7 +68,10 @@ osmium/
     │   ├── pylite.c/.h      ← from-scratch Python-subset interpreter
     │   ├── pyapp.c/.h       ← Python IDE (editor + Run + output pane)
     │   ├── calculator.c/.h  ← keypad calculator (evaluates via pylite)
+    │   ├── browser.c/.h     ← web browser (URL bar, history, HTML→text)
     │   └── settings.c/.h    ← bg color, donut speed, clock toggle
+    ├── net/
+    │   └── netstack.c/.h    ← Ethernet/ARP/IPv4/UDP/DHCP/DNS/TCP/HTTP (bare metal)
     ├── kernel/
     │   ├── klib.c           ← freestanding mem/str + tiny printf-to-serial
     │   ├── kheap.c          ← first-fit heap over a Limine usable region
@@ -77,12 +80,16 @@ osmium/
     │   ├── isr.c            ← ISR/IRQ dispatch
     │   ├── pic.c            ← 8259 PIC remap (0x20–0x2F)
     │   ├── pit.c            ← 8254 PIT, 1 kHz tick
-    │   └── *.h, io.h        ← inb/outb, port macros
+    │   ├── pci.c            ← PCI config-space enumeration
+    │   ├── vmm.c            ← maps device MMIO into the page tables
+    │   └── *.h, io.h        ← inb/outb/inl/outl, port macros
     ├── drivers/
     │   ├── serial.c/.h      ← 16550 COM1 debug log
     │   ├── framebuffer.c/.h ← wraps Limine framebuffer → surface_t
     │   ├── keyboard.c/.h    ← PS/2 set-1 scancodes → input_event_t
-    │   └── mouse.c/.h       ← PS/2 mouse, 3-byte packets → input_event_t
+    │   ├── mouse.c/.h       ← PS/2 mouse, 3-byte packets → input_event_t
+    │   ├── rtc.c/.h         ← CMOS real-time clock (implements clock_now)
+    │   └── e1000.c/.h       ← Intel 82540EM NIC (polled RX/TX rings)
     └── platform/
         ├── baremetal/boot.c ← Limine requests + kstart() + main loop
         └── hosted/main.c    ← SDL2 setup + event loop
@@ -171,7 +178,11 @@ See `README.md` for exact commands.
 
 Implemented: boot, framebuffer GUI, kbd+mouse (incl. arrows/Ctrl/F-keys),
 compositor/WM, terminal+donut, a writable in-memory VFS, a text editor, Notes,
-a Python-subset interpreter (pylite) + Python IDE, a calculator, file manager,
-settings, heap. Deliberately omitted (next steps): preemptive scheduler &
-userland processes, a *persistent* on-disk filesystem (currently RAM-only),
+a Python-subset interpreter (pylite) + Python IDE, a calculator, a from-scratch
+TCP/IP stack (e1000 + ARP/IP/UDP/DHCP/DNS/TCP/HTTP) + web browser, a real-time
+clock, file manager, settings, heap. Networking adds two more platform-boundary
+headers — `net.h` (HTTP fetch) and `clock.h` (wall time) — each implemented by
+the host on the hosted target and by the kernel on bare metal, exactly like
+`mem.h`. Deliberately omitted (next steps): preemptive scheduler & userland
+processes, a *persistent* on-disk filesystem (currently RAM-only), **TLS/HTTPS**,
 paging-backed `mmap`, ELF program loading, and a syscall ABI.

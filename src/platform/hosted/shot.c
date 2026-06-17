@@ -6,10 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <time.h>
 
 #include "desktop.h"
 #include "input.h"
 #include "surface.h"
+#include "clock.h"
 
 void *kmalloc(size_t n) { return malloc(n); }
 void  kfree(void *p) { free(p); }
@@ -18,6 +20,13 @@ void *kmemcpy(void *d, const void *s, size_t n) { return memcpy(d, s, n); }
 size_t kstrlen(const char *s) { return strlen(s); }
 int    kstrcmp(const char *a, const char *b) { return strcmp(a, b); }
 char  *kstrcpy(char *d, const char *s) { return strcpy(d, s); }
+
+int clock_now(clock_time_t *t) {
+    time_t now = time(NULL); struct tm lt; localtime_r(&now, &lt);
+    t->year = lt.tm_year + 1900; t->month = lt.tm_mon + 1; t->day = lt.tm_mday;
+    t->hour = lt.tm_hour; t->min = lt.tm_min; t->sec = lt.tm_sec;
+    return 1;
+}
 
 #define W 1024
 #define H 660
@@ -33,6 +42,12 @@ static void click(int x, int y) {
 static void key(char ch) {
     input_event_t e; memset(&e, 0, sizeof(e));
     e.type = EV_KEY_DOWN; e.ch = ch; e.key = (unsigned char)ch;
+    desktop_handle_event(&e);
+}
+
+static void keycode(int k) {
+    input_event_t e; memset(&e, 0, sizeof(e));
+    e.type = EV_KEY_DOWN; e.key = k;
     desktop_handle_event(&e);
 }
 
@@ -79,10 +94,13 @@ int main(int argc, char **argv) {
         click(8 + 1 * 101 + 48, by);   /* Files       */
         click(8 + 5 * 101 + 48, by);   /* Settings    */
     } else if (strcmp(scene, "apps") == 0) {
-        click(8 + 4 * 101 + 48, by);   /* Calculator  */
-        click(8 + 2 * 101 + 48, by);   /* Notes       */
-        click(8 + 3 * 101 + 48, by);   /* Python (focused, on top) */
-        key(18);                        /* Ctrl+R: run the Python program */
+        keycode(KEY_F6);   /* Calculator */
+        keycode(KEY_F4);   /* Notes      */
+        keycode(KEY_F5);   /* Python (focused, on top) */
+        key(18);           /* Ctrl+R: run the Python program */
+    } else if (strcmp(scene, "browser") == 0) {
+        keycode(KEY_F3);   /* Browser (seeds http://example.com) */
+        keycode(KEY_ENTER);/* fetch it (real HTTP via host sockets) */
     }
     /* move cursor somewhere tidy */
     input_event_t mv; memset(&mv, 0, sizeof(mv));

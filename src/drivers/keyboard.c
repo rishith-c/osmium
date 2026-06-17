@@ -76,6 +76,7 @@ static void kbd_irq(struct registers *r) {
     case 0x3E: e.key = KEY_F4; break;
     case 0x3F: e.key = KEY_F5; break;
     case 0x40: e.key = KEY_F6; break;
+    case 0x41: e.key = KEY_F7; break;
     default: {
         char c = g_shift ? kmap_shift[sc] : kmap[sc];
         if (c == 0) return;

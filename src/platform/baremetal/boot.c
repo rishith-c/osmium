@@ -20,6 +20,9 @@
 #include "kheap.h"
 #include "keyboard.h"
 #include "mouse.h"
+#include "rtc.h"
+#include "clock.h"
+#include "netstack.h"
 #include "io.h"
 
 __attribute__((used, section(".limine_requests")))
@@ -91,11 +94,19 @@ void kmain(void) {
     idt_init();      serial_puts("idt ok\n");
     pic_remap();     serial_puts("pic ok\n");
     pit_init(1000);  serial_puts("pit ok\n");
+    rtc_init();
+    { clock_time_t now; clock_now(&now);
+      serial_puts("rtc: "); serial_putdec(now.year); serial_puts("-");
+      serial_putdec(now.month); serial_puts("-"); serial_putdec(now.day);
+      serial_puts(" "); serial_putdec(now.hour); serial_puts(":");
+      serial_putdec(now.min); serial_puts(":"); serial_putdec(now.sec); serial_puts("\n"); }
     keyboard_init(); serial_puts("keyboard ok\n");
     mouse_set_bounds((int)fb->width, (int)fb->height);
     mouse_init();    serial_puts("mouse ok\n");
 
     sti();
+
+    net_baremetal_init(hhdm_request.response->offset);
 
     int W = (int)fb->width, H = (int)fb->height;
     surface_t backbuf;
