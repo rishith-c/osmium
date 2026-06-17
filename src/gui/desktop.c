@@ -66,12 +66,16 @@ static bool   g_ctx_open;     /* right-click desktop context menu */
 static int    g_ctx_x, g_ctx_y;
 static bool   g_alt_held;     /* for Alt+Tab window switching */
 static bool   g_clock_popup;  /* taskbar clock/calendar popup */
+static bool   g_notif_open;   /* notification center panel */
 
-/* transient notifications (toasts) */
+/* transient notifications (toasts) + a small history for the notification center */
 #define MAX_TOASTS 4
+#define NOTIF_HIST 8
 typedef struct { char msg[64]; double expire; } toast_t;
 static toast_t g_toasts[MAX_TOASTS];
 static int     g_ntoast;
+static char    g_notif[NOTIF_HIST][64];   /* newest at index g_notif_n-1 */
+static int     g_notif_n;
 
 void notify(const char *msg) {
     if (g_ntoast >= MAX_TOASTS) {
@@ -81,6 +85,13 @@ void notify(const char *msg) {
     toast_t *t = &g_toasts[g_ntoast++];
     int i = 0; for (; msg[i] && i < 63; i++) t->msg[i] = msg[i]; t->msg[i] = 0;
     t->expire = g_uptime + 3.0;
+
+    if (g_notif_n >= NOTIF_HIST) {           /* keep a rolling history */
+        for (int k = 0; k < NOTIF_HIST - 1; k++) kmemcpy(g_notif[k], g_notif[k + 1], 64);
+        g_notif_n = NOTIF_HIST - 1;
+    }
+    int j = 0; for (; msg[j] && j < 63; j++) g_notif[g_notif_n][j] = msg[j]; g_notif[g_notif_n][j] = 0;
+    g_notif_n++;
 }
 
 typedef struct {
@@ -205,6 +216,18 @@ static void taskbtn_rect(int k, int *x, int *y, int *w, int *h) {
 static void clock_rect(int *x, int *y, int *w, int *h) {   /* clickable clock area */
     *x = g_w - 170; *y = g_h - TASKBAR_H; *w = 170; *h = TASKBAR_H;
 }
+static void bell_rect(int *x, int *y, int *w, int *h) {    /* notification-center button */
+    *x = g_w - 196; *y = g_h - TASKBAR_H + 4; *w = 22; *h = TASKBAR_H - 8;
+}
+static int  notif_rows(void) { return g_notif_n ? g_notif_n : 1; }
+static void notif_panel(int *x, int *y, int *w, int *h) {
+    *w = 244; *h = 24 + notif_rows() * 18 + 26;
+    *x = g_w - *w - 6; *y = (g_h - TASKBAR_H) - *h - 4;
+}
+static void notif_clear_rect(int *x, int *y, int *w, int *h) {
+    int px, py, pw, ph; notif_panel(&px, &py, &pw, &ph);
+    *w = 56; *h = 18; *x = px + pw - *w - 6; *y = py + ph - *h - 4;
+}
 static bool inrect(int px, int py, int x, int y, int w, int h) {
     return px >= x && py >= y && px < x + w && py < y + h;
 }
@@ -249,6 +272,8 @@ void desktop_init(int screen_w, int screen_h) {
     g_ctx_open = false;
     g_alt_held = false;
     g_clock_popup = false;
+    g_notif_open = false;
+    g_notif_n = 0;
 
     g_settings.bg_index = 0;
     g_settings.donut_speed = 1.0;
@@ -314,7 +339,16 @@ void desktop_handle_event(const input_event_t *ev) {
         int x, y, w, h;
         clock_rect(&x, &y, &w, &h);             /* click the clock -> toggle the popup */
         if (g_settings.show_clock && inrect(ev->mx, ev->my, x, y, w, h)) {
-            g_clock_popup = !g_clock_popup; g_menu_open = false; g_ctx_open = false; return;
+            g_clock_popup = !g_clock_popup; g_menu_open = false; g_ctx_open = false; g_notif_open = false; return;
+        }
+        bell_rect(&x, &y, &w, &h);              /* click the bell -> notification center */
+        if (inrect(ev->mx, ev->my, x, y, w, h)) {
+            g_notif_open = !g_notif_open; g_menu_open = false; g_ctx_open = false; g_clock_popup = false; return;
+        }
+        if (g_notif_open) {
+            notif_clear_rect(&x, &y, &w, &h);
+            if (inrect(ev->mx, ev->my, x, y, w, h)) { g_notif_n = 0; return; }
+            g_notif_open = false;               /* any other click closes the panel */
         }
         if (g_clock_popup) g_clock_popup = false;   /* any other click dismisses it */
         if (g_ctx_open) {                       /* a context menu is up: it gets the click */
@@ -505,6 +539,25 @@ static void draw_clock_popup(surface_t *fb) {
     }
 }
 
+static void draw_notif_center(surface_t *fb) {
+    if (!g_notif_open) return;
+    int px, py, pw, ph; notif_panel(&px, &py, &pw, &ph);
+    gfx_fill_rect(fb, px, py, pw, ph, MENU_BG);
+    gfx_rect(fb, px, py, pw, ph, TASKBAR_TOP);
+    gfx_text(fb, px + 8, py + 5, "Notifications", rgb(220, 224, 235));
+    gfx_hline(fb, px + 6, py + 20, pw - 12, TASKBAR_TOP);
+    if (g_notif_n == 0) {
+        gfx_text(fb, px + 8, py + 28, "(none)", rgb(150, 154, 164));
+    } else {
+        for (int i = 0; i < g_notif_n; i++)                   /* newest first */
+            gfx_text(fb, px + 8, py + 26 + i * 18, g_notif[g_notif_n - 1 - i], rgb(225, 228, 238));
+    }
+    int cx, cy, cw, ch; notif_clear_rect(&cx, &cy, &cw, &ch);
+    gfx_fill_rect(fb, cx, cy, cw, ch, rgb(80, 90, 110));
+    gfx_rect(fb, cx, cy, cw, ch, TASKBAR_TOP);
+    gfx_text(fb, cx + (cw - 5 * FONT_W) / 2, cy + (ch - FONT_H) / 2, "Clear", rgb(235, 238, 245));
+}
+
 static void draw_taskbar(surface_t *fb) {
     int ty = g_h - TASKBAR_H;
     gfx_fill_rect(fb, 0, ty, g_w, TASKBAR_H, TASKBAR_BG);
@@ -546,6 +599,20 @@ static void draw_taskbar(surface_t *fb) {
         char buf[24]; fmt_clock(buf);
         gfx_text(fb, g_w - (int)kstrlen(buf) * FONT_W - 10, ty + (TASKBAR_H - FONT_H) / 2,
                  buf, BTN_TEXT);
+    }
+
+    /* notification bell */
+    {
+        int bx, by, bw, bh; bell_rect(&bx, &by, &bw, &bh);
+        gfx_fill_rect(fb, bx, by, bw, bh, g_notif_open ? MENU_HOVER : BTN_BG);
+        gfx_rect(fb, bx, by, bw, bh, TASKBAR_TOP);
+        int cx = bx + bw / 2, cy = by + 4;
+        uint32_t bc = rgb(230, 232, 240);
+        gfx_fill_rect(fb, cx - 1, cy, 2, 2, bc);          /* knob  */
+        gfx_fill_rect(fb, cx - 3, cy + 2, 6, 6, bc);      /* dome  */
+        gfx_fill_rect(fb, cx - 5, cy + 8, 10, 2, bc);     /* base  */
+        gfx_fill_rect(fb, cx - 1, cy + 10, 2, 2, bc);     /* clapper */
+        if (g_notif_n > 0) gfx_fill_rect(fb, bx + bw - 7, by + 1, 5, 5, rgb(220, 70, 70)); /* badge */
     }
 }
 
@@ -650,6 +717,7 @@ void desktop_render(surface_t *fb) {
     comp_render(fb);
     draw_taskbar(fb);
     draw_clock_popup(fb);
+    draw_notif_center(fb);
     draw_menu(fb);
     draw_ctx(fb);
     draw_toasts(fb);
