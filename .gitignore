@@ -9,3 +9,4 @@ third_party/limine/limine
 third_party/limine/*.o
 osmium-disk.img
 .venv/
+.osmium-fs.bin

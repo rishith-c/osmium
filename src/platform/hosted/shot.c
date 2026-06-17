@@ -127,6 +127,9 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "c4") == 0) {
+        /* 21 apps: menu item i center y = 89 + i*26 (H=660); Connect4 is index 19 */
+        click(41, 643); click(90, 89 + 19 * 26);
     } else if (strcmp(scene, "web") == 0) {
         keycode(KEY_F3);                 /* Browser opens as window #2 at (88,78) */
         for (int i = 0; i < 26; i++) keycode(KEY_BACKSPACE);   /* clear the seeded URL */

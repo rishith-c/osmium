@@ -24,7 +24,10 @@
 #include "taskman.h"
 #include "stopwatch.h"
 #include "reversi.h"
+#include "connect4.h"
 #include "theme.h"
+#include "vfs.h"
+#include "storage.h"
 
 #define TASKBAR_H   34
 /* chrome colors come from the active theme (Settings -> Theme) */
@@ -72,6 +75,7 @@ static const app_entry_t g_apps[] = {
     { "Tasks",      taskman_window_create },
     { "Stopwatch",  stopwatch_window_create },
     { "Reversi",    reversi_window_create },
+    { "Connect4",   connect4_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))
@@ -121,6 +125,9 @@ void desktop_init(int screen_w, int screen_h) {
     g_settings.bg_index = 0;
     g_settings.donut_speed = 1.0;
     g_settings.show_clock = true;
+
+    vfs_init();
+    storage_load_vfs();   /* restore saved files from disk (if any) */
 
     comp_init();
     launch_app(0); /* Terminal up front: the donut greets you on boot */

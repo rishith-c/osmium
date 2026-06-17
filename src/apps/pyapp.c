@@ -2,6 +2,7 @@
 #include "editor.h"
 #include "pylite.h"
 #include "vfs.h"
+#include "storage.h"
 #include "gfx.h"
 #include "mem.h"
 
@@ -67,7 +68,8 @@ static void py_event(window_t *w, const input_event_t *ev) {
         char *text = editor_get_text(&st->ed);
         vfs_set_content(st->file, text);
         kfree(text);
-        set_status(st, "saved");
+        storage_save_vfs();          /* persist to disk */
+        set_status(st, "saved to disk");
         return;
     }
     editor_key(&st->ed, ev);
