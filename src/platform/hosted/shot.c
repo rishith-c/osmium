@@ -180,6 +180,9 @@ int main(int argc, char **argv) {
     } else if (strcmp(scene, "snap") == 0) {
         keycode(KEY_F2);                /* Files opens at ~(88,78) */
         drag(250, 90, 3, 300);         /* drag titlebar to the left edge -> snap left half */
+    } else if (strcmp(scene, "corner") == 0) {
+        keycode(KEY_F2);                /* Files opens at ~(88,78) */
+        drag(250, 90, 3, 3);           /* drag titlebar to the top-left corner -> quarter tile */
     } else if (strcmp(scene, "shell") == 0) {
         /* Terminal is the focused window on boot; drive the shell */
         const char *cmds[] = { "ls", "cd scripts", "run hello.py" };

@@ -186,9 +186,21 @@ bool comp_handle_event(const input_event_t *ev) {
         if (ev->button == MOUSE_LEFT && !ev->pressed) {
             if (g_drag) {
                 window_t *d = g_drag; g_drag = NULL;
-                int ww = g_work_w, wh = g_work_h, half = ww / 2;
-                int ch = wh - TITLEBAR_H - BORDER;
-                if (ev->my <= 4)                       /* top edge -> maximize */
+                int ww = g_work_w, wh = g_work_h, half = ww / 2, mid = wh / 2;
+                int ch = wh - TITLEBAR_H - BORDER;          /* full-height content */
+                int qh = mid - TITLEBAR_H - BORDER;         /* half-height (quarter tile) */
+                int CZ = 40;                                /* corner zone */
+                bool nL = ev->mx <= CZ, nR = ev->mx >= g_screen_w - CZ;
+                bool nT = ev->my <= CZ, nB = ev->my >= wh - CZ;
+                if (nT && nL)                          /* corners -> quarter tiles */
+                    snap_to(d, 0, 0, half - 2 * BORDER, qh);
+                else if (nT && nR)
+                    snap_to(d, half, 0, (ww - half) - 2 * BORDER, qh);
+                else if (nB && nL)
+                    snap_to(d, 0, mid, half - 2 * BORDER, qh);
+                else if (nB && nR)
+                    snap_to(d, half, mid, (ww - half) - 2 * BORDER, qh);
+                else if (ev->my <= 4)                  /* top edge -> maximize */
                     snap_to(d, 0, 0, ww - 2 * BORDER, ch);
                 else if (ev->mx <= 4)                  /* left edge -> left half */
                     snap_to(d, 0, 0, half - 2 * BORDER, ch);
