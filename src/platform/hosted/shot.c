@@ -157,6 +157,13 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "hist") == 0) {
+        const char *a = "help"; for (const char *p = a; *p; p++) key(*p); keycode(KEY_ENTER);
+        const char *b = "ls";   for (const char *p = b; *p; p++) key(*p); keycode(KEY_ENTER);
+        keycode(KEY_UP); keycode(KEY_UP);   /* recall "ls" then "help" */
+    } else if (strcmp(scene, "tab") == 0) {
+        const char *c = "cd sc"; for (const char *p = c; *p; p++) key(*p);
+        keycode(KEY_TAB);                   /* complete -> "cd scripts/" */
     } else if (strcmp(scene, "dblmax") == 0) {
         keycode(KEY_F2);           /* Files at ~(88,78) */
         click(250, 90); click(250, 90);  /* double-click titlebar -> maximize */

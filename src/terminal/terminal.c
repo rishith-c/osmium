@@ -18,6 +18,8 @@
 #define TERM_CYAN   rgb(120, 220, 240)
 #define TERM_DIM    rgb(70, 120, 90)
 
+#define HIST_MAX 16
+
 typedef struct {
     donut_t  donut;
     bool     donut_on;
@@ -26,6 +28,8 @@ typedef struct {
     int      nscroll;
     char     input[COLS];
     int      input_len;
+    char     history[HIST_MAX][COLS];   /* command history (up/down recall) */
+    int      hist_n, hist_pos;
     char     status[COLS];
     double   blink;
     vnode_t *cwd;
@@ -182,10 +186,51 @@ static void term_event(window_t *w, const input_event_t *ev) {
     term_state_t *t = (term_state_t *)w->user;
     if (ev->key == KEY_ENTER) {
         t->input[t->input_len] = 0;
+        if (t->input_len > 0) {                 /* push to history (skip dup of last) */
+            if (t->hist_n == 0 || kstrcmp(t->history[t->hist_n - 1], t->input) != 0) {
+                if (t->hist_n >= HIST_MAX) {
+                    for (int i = 0; i < HIST_MAX - 1; i++) kstrcpy(t->history[i], t->history[i + 1]);
+                    t->hist_n = HIST_MAX - 1;
+                }
+                kstrcpy(t->history[t->hist_n++], t->input);
+            }
+        }
         run_command(t, t->input);
         t->input_len = 0; t->input[0] = 0;
+        t->hist_pos = t->hist_n;                /* reset recall position */
     } else if (ev->key == KEY_BACKSPACE) {
         if (t->input_len > 0) t->input[--t->input_len] = 0;
+    } else if (ev->key == KEY_UP) {             /* recall older command */
+        if (t->hist_pos > 0) {
+            t->hist_pos--;
+            kstrcpy(t->input, t->history[t->hist_pos]);
+            t->input_len = (int)kstrlen(t->input);
+        }
+    } else if (ev->key == KEY_DOWN) {           /* recall newer / clear */
+        if (t->hist_pos < t->hist_n) {
+            t->hist_pos++;
+            if (t->hist_pos == t->hist_n) { t->input[0] = 0; t->input_len = 0; }
+            else { kstrcpy(t->input, t->history[t->hist_pos]); t->input_len = (int)kstrlen(t->input); }
+        }
+    } else if (ev->key == KEY_TAB) {            /* complete the last word vs cwd entries */
+        int ws = t->input_len;
+        while (ws > 0 && t->input[ws - 1] != ' ') ws--;
+        int plen = t->input_len - ws;
+        if (plen > 0 && t->cwd) {
+            vnode_t *match = 0; int nmatch = 0;
+            for (int i = 0; i < t->cwd->child_count; i++) {
+                vnode_t *c = t->cwd->children[i];
+                bool pre = true;
+                for (int k = 0; k < plen; k++) if (c->name[k] != t->input[ws + k]) { pre = false; break; }
+                if (pre) { match = c; nmatch++; }
+            }
+            if (nmatch == 1) {
+                int o = ws;
+                for (int k = 0; match->name[k] && o < COLS - 2; k++) t->input[o++] = match->name[k];
+                if (match->is_dir && o < COLS - 2) t->input[o++] = '/';
+                t->input[o] = 0; t->input_len = o;
+            }
+        }
     } else if (ev->ch >= 32 && ev->ch < 127 && t->input_len < COLS - 4) {
         t->input[t->input_len++] = ev->ch;
         t->input[t->input_len] = 0;
