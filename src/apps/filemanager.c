@@ -55,6 +55,24 @@ static void build_path(vnode_t *n, char *out, int cap) {
     out[o] = 0;
 }
 
+/* toolbar buttons live in the header, right-aligned: 0=+Dir 1=+File 2=Del */
+static void tb_btn(int i, int *x, int *y, int *w, int *h) {
+    *w = 34; *h = HEADER_H - 6; *y = 3;
+    *x = LIST_W - 6 - (3 - i) * (*w + 3);
+}
+
+/* pick a name not already used in dir: base[ext], base1[ext], base2[ext], ... */
+static void uniq_name(vnode_t *dir, const char *base, const char *ext, char *out) {
+    for (int i = 0; i < 100; i++) {
+        int o = 0;
+        for (const char *p = base; *p; p++) out[o++] = *p;
+        if (i) { char t[6]; int n = 0, v = i; while (v) { t[n++] = (char)('0' + v % 10); v /= 10; } while (n) out[o++] = t[--n]; }
+        for (const char *p = ext; *p; p++) out[o++] = *p;
+        out[o] = 0;
+        if (!vfs_find(dir, out)) return;
+    }
+}
+
 /* which list row is at content-y my, or -1 */
 static int row_at(fm_state_t *st, int mx, int my) {
     if (mx >= LIST_W || my < HEADER_H) return -1;
@@ -67,6 +85,24 @@ static void fm_event(window_t *w, const input_event_t *ev) {
 
     if (ev->type == EV_MOUSE_BUTTON && ev->button == MOUSE_LEFT && ev->pressed) {
         st->drag_src = NULL; st->dragging = false; st->over_row = -1;
+
+        if (ev->mx < LIST_W && ev->my < HEADER_H) {     /* toolbar buttons */
+            for (int i = 0; i < 3; i++) {
+                int bx, by, bw, bh; tb_btn(i, &bx, &by, &bw, &bh);
+                if (ev->mx >= bx && ev->mx < bx + bw && ev->my >= by && ev->my < by + bh) {
+                    char nm[VFS_NAME_MAX];
+                    if (i == 0) { uniq_name(st->cur, "folder", "", nm); vfs_mkdir(st->cur, nm); notify("New folder"); }
+                    else if (i == 1) { uniq_name(st->cur, "untitled", ".txt", nm); vfs_create(st->cur, nm); notify("New file"); }
+                    else if (st->preview && st->preview->parent == st->cur) {
+                        vfs_remove(st->preview); st->preview = NULL; st->sel = 0; notify("Deleted");
+                    }
+                    storage_save_vfs();
+                    return;
+                }
+            }
+            return;
+        }
+
         int row = row_at(st, ev->mx, ev->my);
         if (row < 0) return;
         st->sel = row;
@@ -119,6 +155,16 @@ static void fm_draw(window_t *w) {
     char path[128];
     build_path(st->cur, path, sizeof(path));
     gfx_text(s, 8, (HEADER_H - FONT_H) / 2, path, rgb(255, 255, 255));
+
+    /* toolbar buttons: new folder / new file / delete */
+    static const char *blbl[3] = { "+D", "+F", "Del" };
+    for (int i = 0; i < 3; i++) {
+        int bx, by, bw, bh; tb_btn(i, &bx, &by, &bw, &bh);
+        gfx_fill_rect(s, bx, by, bw, bh, rgb(80, 116, 176));
+        gfx_rect(s, bx, by, bw, bh, rgb(180, 200, 230));
+        int tw = (int)kstrlen(blbl[i]) * FONT_W;
+        gfx_text(s, bx + (bw - tw) / 2, by + (bh - FONT_H) / 2, blbl[i], rgb(255, 255, 255));
+    }
 
     /* divider between list and preview */
     gfx_vline(s, LIST_W, HEADER_H, s->height - HEADER_H, rgb(210, 212, 220));
