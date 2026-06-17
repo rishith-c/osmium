@@ -29,6 +29,7 @@
 #include "breakout.h"
 #include "memory.h"
 #include "sudoku.h"
+#include "tictactoe.h"
 #include "theme.h"
 #include "vfs.h"
 #include "storage.h"
@@ -84,6 +85,7 @@ static const app_entry_t g_apps[] = {
     { "Breakout",   breakout_window_create },
     { "Memory",     memory_window_create },
     { "Sudoku",     sudoku_window_create },
+    { "TicTacToe",  tictactoe_window_create },
     { "Settings",   settings_window_create },
 };
 #define APP_COUNT ((int)ARRAY_LEN(g_apps))

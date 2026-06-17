@@ -127,6 +127,13 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "shell") == 0) {
+        /* Terminal is the focused window on boot; drive the shell */
+        const char *cmds[] = { "ls", "cd scripts", "run hello.py" };
+        for (int c = 0; c < 3; c++) {
+            for (const char *p = cmds[c]; *p; p++) key(*p);
+            keycode(KEY_ENTER);
+        }
     } else if (strcmp(scene, "max") == 0) {
         keycode(KEY_F2);            /* Files opens at ~(88,78) */
         click(500, 90);            /* its maximize button */
