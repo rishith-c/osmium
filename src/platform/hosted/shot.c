@@ -157,6 +157,19 @@ int main(int argc, char **argv) {
         /* 20 apps: menu item i center y = 115 + i*26 (H=660) */
         click(41, 643); click(90, 115 + 17 * 26);  /* Stopwatch (index 17) */
         click(41, 643); click(90, 115 + 18 * 26);  /* Reversi   (index 18) */
+    } else if (strcmp(scene, "rename") == 0) {
+        keycode(KEY_F2);                 /* Files; root: home, etc, about.txt */
+        click(139, 171);                 /* select about.txt */
+        click(275, 114);                 /* Ren button -> inline edit ("about.txt") */
+        for (int i = 0; i < 9; i++) keycode(KEY_BACKSPACE);   /* clear */
+        const char *nn = "hello.txt"; for (const char *p = nn; *p; p++) key(*p);
+        /* no Enter yet: capture the inline edit field mid-rename */
+    } else if (strcmp(scene, "rename2") == 0) {
+        keycode(KEY_F2);
+        click(139, 171); click(275, 114);
+        for (int i = 0; i < 9; i++) keycode(KEY_BACKSPACE);
+        const char *nn = "hello.txt"; for (const char *p = nn; *p; p++) key(*p);
+        keycode(KEY_ENTER);              /* commit -> row shows hello.txt */
     } else if (strcmp(scene, "hist") == 0) {
         const char *a = "help"; for (const char *p = a; *p; p++) key(*p); keycode(KEY_ENTER);
         const char *b = "ls";   for (const char *p = b; *p; p++) key(*p); keycode(KEY_ENTER);

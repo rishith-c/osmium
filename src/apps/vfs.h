@@ -27,5 +27,6 @@ vnode_t *vfs_find(vnode_t *parent, const char *name);
 void     vfs_set_content(vnode_t *file, const char *text);
 void     vfs_remove(vnode_t *node);                       /* unlink + free */
 bool     vfs_move(vnode_t *node, vnode_t *newdir);        /* re-parent into newdir */
+bool     vfs_rename(vnode_t *node, const char *name);     /* rename (in-place) */
 
 #endif /* OSMIUM_VFS_H */

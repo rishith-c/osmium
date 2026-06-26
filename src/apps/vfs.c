@@ -80,6 +80,16 @@ bool vfs_move(vnode_t *node, vnode_t *newdir) {
     return true;
 }
 
+bool vfs_rename(vnode_t *node, const char *name) {
+    if (!node || !node->parent || !name[0]) return false;
+    vnode_t *p = node->parent;
+    for (int i = 0; i < p->child_count; i++)
+        if (p->children[i] != node && kstrcmp(p->children[i]->name, name) == 0) return false; /* clash */
+    int i = 0; for (; name[i] && i < VFS_NAME_MAX - 1; i++) node->name[i] = name[i];
+    node->name[i] = 0;
+    return true;
+}
+
 static void mkfile(vnode_t *dir, const char *name, const char *content) {
     vnode_t *f = vfs_create(dir, name);
     vfs_set_content(f, content);
